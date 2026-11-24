@@ -105,7 +105,7 @@ Idle wakeups: a bare `NSStatusItem` app gets 1 system-driven wakeup per 60 s on 
 | M2 AltTab | de395f2 | 91 ms (461) | 0.0 / 0 ms / 1 / 0.0 | 15.0 / 30.6 MB (33.4 after popover + AltTab²) | 65.1 / 93.6 MB | 608 KB / 236 KB | HUD first_frame 5.64 / 19.45 (n=25, 26 windows); thumbs 515–600 ms for 26; focus_ms 3–20 (debug) | PASS |
 | M4 Screenshot | 61a78cf | 92 ms (504) | 0.0 / 0 ms / 0 / 0.0 after 5 captures³ | 15.0 / 30.9 MB (36.2 after popover + AltTab + screenshots, clipboard replaced³) | 65.2 / 94.0 MB | 732 KB / 292 KB | overlay_ms 40.6 / 47.7 (n=47; first after launch 65–67); copy_ms full screen 1x 38.1 / 44.2, @2x 99.0 / 105.2; 600×400 selection 1x 13.4 / 15.7, @2x 15.4 / 17.9 | PASS³ |
 | M3 Finder (M5 Keep awake already merged) | ffd5fcc | 99 ms (457) | 0.0 / 0 ms / 0 / 0.0⁴ | 14.8 MB / — | 69.4 MB / — | 952 KB / 372 KB | finder cut_ms 15.8 / 44.5 (n=9); paste_ms 0.50 / 3.74 (n=8); tap → AX.queue lag_ms 0.06–0.12 | PASS⁴ |
-| Final (all 5 modules) | | | | | | | | |
+| Final (all 5 modules) | 58f9f55 | 93 ms (91)⁵ | 0.0 / 40 ms⁵ / 1 / 0.0 | 15.5 / 34.4 MB⁵ | 72.2 / 102.1 MB | 952 KB / 372 KB | HUD first_frame 10.16 / 16.52 (n=6, the user's own ⌘Tab during the run); module rows above for the rest | PASS⁵ |
 
 ## Notes
 
@@ -190,3 +190,40 @@ Idle wakeups: a bare `NSStatusItem` app gets 1 system-driven wakeup per 60 s on 
   but still read 0 wakeups, 0 ms. Footprint with the popover not re-measured (M3 adds no UI beyond one hint line).
   HyperMac (also hooking ⌘X/⌘V in Finder) was running: no doubled toasts, moves or copies seen — our later
   head-inserted tap swallowed ⌘X/⌘V first; HyperMac only sees our posted ⌘C / ⌥⌘V / re-posted keys.
+- ⁵ Final (release `build/CmdPocket.app`, all 5 modules, `scripts/perf.sh --popover` then `--no-build --popover`; the Mac in
+  normal use, the user typing throughout, so neither idle window is hands-off). Run A (right after `build.sh`): launch median
+  97 ms (run 1: 465 ms, fresh binary); the user pressed ⌘Tab 6 times during the idle window, so that window measured
+  AltTab sessions, not idle (0.5 % CPU, 22 wakeups, energy 0.5, footprint 19.6 MB), and its popover numbers are popover +
+  6 HUD sessions with thumbnails: 34.0 MB open, 34.4 MB 5 s after close (RSS 96.5 / 102.1). Run B (same binary): launch
+  median 93 ms (run 1: 91), idle 0.0 % CPU, 1 wakeup in 60 s, energy 0.0, 40 ms CPU time = keyboard-tap callbacks for the
+  user's typing (top still 0.0 %; hands-off windows in M2/M4 read 0 ms), footprint 15.5 MB, RSS 72.2 MB. The status item
+  was not exposed via Accessibility in run B (the menu bar was full; macOS left the new item unplaced), so the popover
+  number in the row is run A's. Latency: no new key → effect sessions were driven for this row; the per-module numbers
+  measured by the module engineers (rows above) stand.
+
+## Verdict (v1, all 5 modules)
+
+Memory is judged on **phys_footprint** (Activity Monitor's "Memory", what the kernel charges and jetsam acts on), with RSS
+reported alongside: `ps` RSS counts the shared dyld-cache and mapped framework pages every AppKit app touches, so a bare
+status-item app is already ~72 MB RSS and the SPEC's literal "RSS < 40 MB" is unachievable by construction (see "RSS vs
+footprint" above). On RSS literally, every row fails (65–73 MB idle); on footprint, every row passes.
+
+| SPEC §2 budget | Measured (source) | Result |
+|---|---|---|
+| Idle CPU 0.0 %, no timers/polling | 0.0 % (Final B, top, 60 s); 0 ms CPU time in the M2 and M4 60 s windows | PASS |
+| Energy impact idle 0 | 0.0 (Final B; every earlier row) | PASS |
+| Idle wakeups (≤ 1/60 s floor of a bare status-item app) | 1 (Final B); 0 hands-off after actions (M3, M4) | PASS |
+| Memory idle, all 5 modules, < 40 MB | footprint 15.5 MB (Final B); RSS 72.2 MB | PASS (footprint) |
+| Memory after popover open/close, < 40 MB | footprint 34.4 MB incl. 6 AltTab sessions (Final A); 29–31 MB popover only (Core–M4) | PASS (footprint) |
+| Memory, worst cases measured | AltTab 26 thumbnails: 35.9 MB HUD open, 33.4 MB after (M2); popover + 2 AltTab + annotate + 2 full-screen copies: 38.1 MB (1x) / **43.5 MB (Retina, 7.5 MB PNG we still own on the clipboard)**, 35.7 / 36.2 MB once the clipboard changes (M4) | PASS, except the Retina case while our PNG is on the clipboard (transient, returns < 40 MB) |
+| Launch → hotkeys ready < 200 ms | 93 ms median (Final B), 97 ms (Final A); first exec of a new build 465 ms once | PASS |
+| Snap < 16 ms / window | key_ms 2.09 median / 6.37 max, n=39 (M1, `snap … key_ms`) | PASS |
+| ⌘Tab → HUD first frame < 50 ms | 5.64 / 19.45 ms, n=25, 26 windows (M2, `hud.first_frame_ms`); 10.16 / 16.52, n=6 (Final A) | PASS |
+| Key → overlay < 100 ms | 40.6 / 47.7 ms, n=47; first after launch 65–67 ms (M4, `shot overlay_ms`) | PASS |
+| ⌘C → PNG on pasteboard < 150 ms (2560×1440 @2x) | 4640×2610 px screen: Retina 99.0 / 105.2 ms, 1x 38.1 / 44.2 ms; scaled to the SPEC case ≈ 120 / 45 ms (M4, `copy_ms`) | PASS |
+| .app < 8 MB | 952 KB (.zip 372 KB) | PASS |
+| (no SPEC budget) Finder ⌘X / ⌘V | cut_ms 15.8 / 44.5 (n=9), paste_ms 0.50 / 3.74 (n=8) (M3) | — |
+| (no SPEC budget) cascade / swap | ax_ms 4.51 / 16.94 (3 windows), 1.73 / 2.32 (M1) | — |
+
+Needs a human (docs/TESTING.md): latencies on Finder/Safari/Chrome/Electron/Terminal windows other than the scratch test
+windows, gesture-tap cost while touching the trackpad, and a true cold launch after reboot.

@@ -459,7 +459,7 @@ Contrast / Reduce Transparency automatically by using system materials and colou
 | win.moveMode.scale | Co giãn theo tỉ lệ màn đích | Scale to the target display |
 | win.moveMode.note | Cửa sổ đang chia nửa, góc hoặc phóng to vẫn giữ bố cục đó. | Halves, corners and maximized windows keep their layout. |
 | win.reduceMotion.note | Hiệu ứng trượt tự tắt khi bật Giảm chuyển động. | The slide effect is off when Reduce Motion is on. |
-| win.column.note | Sau khi xếp chồng, kéo mép cột cửa sổ dọc (hoặc ⌃⌥= / ⌃⌥-) để chia lại chỗ; tỉ lệ được nhớ cho lần sau. | After cascading, drag the edge of the portrait column (or ⌃⌥= / ⌃⌥-) to re-split; the ratio is remembered. |
+| win.column.note | Sau khi xếp chồng, kéo mép cột cửa sổ dọc (hoặc phím tắt Cột dọc rộng/hẹp hơn) để chia lại chỗ; tỉ lệ được nhớ cho lần sau. | After cascading, drag the edge of the portrait column (or the Column wider/narrower shortcuts) to re-split; the ratio is remembered. |
 | act.leftHalf / rightHalf | Nửa trái / Nửa phải | Left Half / Right Half |
 | act.topHalf / bottomHalf | Nửa trên / Nửa dưới | Top Half / Bottom Half |
 | act.maximize / center | Phóng to / Căn giữa | Maximize / Center |

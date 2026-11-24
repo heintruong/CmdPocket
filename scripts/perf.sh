@@ -112,6 +112,8 @@ read -r CPU WAKE POWER <<<"$(top -l 2 -s "$IDLE" -pid "$PID" -stats pid,cpu,idle
     awk -v p="$PID" '$1 == p {gsub(/\+/, "", $3); w[++n] = $3; c = $2; e = $4} END {print c, w[n] - w[1], e}')"
 CPUMS=$(($(cpu_ms) - C0))
 others
+# The keyboard tap runs for every key the user types, so idle numbers only count if nobody typed meanwhile.
+HIDIDLE=$(ioreg -c IOHIDSystem -d 4 | awk '/HIDIdleTime/ {printf "%d", $NF / 1e9; exit}')
 
 mem() {
     RSS=$(ps -o rss= -p "$PID" | awk '{printf "%.1f", $1 / 1024}')
@@ -160,6 +162,7 @@ echo "| Idle CPU time used in window (ps, 10 ms resolution) | ≤ 10 ms | $CPUMS
 # A bare NSStatusItem app gets ~1 system-driven wakeup per minute (PERF.md), so allow that floor.
 echo "| Idle wakeups in window (top idlew) | ≤ 1 per 60 s | $WAKE | $(pass "$(awk -v w="$WAKE" -v s="$IDLE" 'BEGIN {print w * 60 / s}')" 1.0001) |"
 echo "| Energy impact (top power) | 0 | $POWER | $(zero "$POWER") |"
+echo "| No user input during the idle window (HIDIdleTime ≥ window) | yes | last input ${HIDIDLE:-?} s ago | $(awk -v h="${HIDIDLE:-0}" -v w="$IDLE" 'BEGIN {print ((h + 0 >= w + 0) ? "PASS" : "INVALID: user input, re-run hands off")}') |"
 echo "| Memory idle: phys_footprint (Activity Monitor \"Memory\") | < 40 MB | $IDLE_FP MB | $(pass "$IDLE_FP" 40) |"
 echo "| Memory idle: RSS (ps), SPEC literal — see PERF.md | < 40 MB | $IDLE_RSS MB | $(pass "$IDLE_RSS" 40) |"
 if [ -n "${CLOSED_FP:-}" ]; then

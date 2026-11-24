@@ -101,7 +101,7 @@ Idle wakeups: a bare `NSStatusItem` app gets 1 system-driven wakeup per 60 s on 
 |---|---|---|---|---|---|---|---|---|
 | Budget | — | < 200 ms | 0.0 / ≤ 10 ms / ≤ 1 / 0 | < 40 MB / < 40 MB | (reference) | < 8 MB | snap < 16, HUD < 50, overlay < 100, copy < 150 | — |
 | Core (no modules active: 5 stubs on, tap running) | 9fab1f1 | 93 ms (90) | 0.0 / 10 ms / 1 / 0.0 | 13.6 / 29.3 MB | 73.4 / 99.4 MB | 448 KB / 172 KB | — | PASS (RSS: see above) |
-| M1 Windows | | | | | | | snap: | |
+| M1 Windows (+ core perf fixes) | 0cab96d | 93 ms (485) | 0.0 / 50 ms¹ / 1 / 0.0 | 13.5 / 29.0 MB | 71.1 / 96.9 MB | 500 KB / 196 KB | snap 2.09 / 6.37 (n=39); cascade ax_ms 4.51 / 16.94 (n=9, 3 windows); swap ax_ms 1.73 / 2.32 (n=6) | PASS |
 | M2 AltTab | | | | | | | HUD: | |
 | M4 Screenshot | | | | | | | overlay: · copy 1x: · copy @2x: | |
 | M3 Finder + M5 Keep awake | | | | | | | | |
@@ -119,3 +119,18 @@ Idle wakeups: a bare `NSStatusItem` app gets 1 system-driven wakeup per 60 s on 
 - Runs during which another developer instance was launching and posting synthetic keys were discarded
   (wakeups 3, run 1 433–443 ms); the script now prints a WARNING when that happens.
 - The 10 ms of CPU time per 60 s idle window is the `ps` resolution step; top reports 0.0 % and energy 0.0.
+- ¹ M1 idle window was not hands-off (the user was typing; `HIDIdleTime` 0 s). The keyboard tap runs for every
+  keystroke system-wide, so CPU time in that window is tap callbacks, not idle work; top %CPU and energy still
+  read 0.0. perf.sh now flags such windows (`No user input during the idle window` row).
+- M1 launch: interleaved A/B, 3 × 8 launches each: before the core fixes (5363a61) 95 / 101 / 97 ms, after
+  (0cab96d) 93 / 89 / 98 ms. Moving NSWorkspace off the ready path is worth a few ms, within noise.
+- M1 latency: optimized build with the DEBUG test hook (`swift build -c release -Xswiftc -DDEBUG`, so
+  `CMDPOCKET_TEST_PID` limits actions to the scratch `testwin` windows), 3 `drive` sessions. `key_ms` =
+  event timestamp → last AX write returned. No `snap.resettle` lines. Sessions 2–3 report 2 `drive` FAILs each
+  ("restore" returns to the session-1 original): a driver assumption (fresh windows), not a module bug.
+- Post-action idle wakeups (reported as 1/s → 4–5/s): not reproduced. Measured as per-10 s deltas, M1 on,
+  after a full `drive` session: 0 wakeups in each of six 10 s windows (debug and optimized builds), same as
+  before the actions. The extra threads after actions are libdispatch workers parked in
+  `__workq_kernreturn` (no timer, no port). The earlier figure came from `top -l 2 … | tail -1`, which prints
+  IDLEW cumulative since launch, so it grew with the wakeups spent during the actions themselves.
+

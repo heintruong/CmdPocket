@@ -35,8 +35,9 @@ final class FinderModule: Module {
             // ⌘V (queued behind us on AX.queue) after the cut is recorded.
             // ponytail: Finder copies in a few ms; 250 ms ceiling = nothing was selected.
             for _ in 0..<25 where pb.changeCount == before { usleep(10_000) }
-            let files = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])?.count ?? 0
-            cut = FinderCut(before: before, after: pb.changeCount, fileCount: files)
+            // Finder writes file-reference URLs (/.file/id=…): resolve to paths.
+            let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [NSURL] ?? []
+            cut = FinderCut(before: before, after: pb.changeCount, paths: urls.compactMap { $0.filePathURL?.path })
             guard let cut else { return Log.write("finder cut n=0 cut_ms=\(EventTap.msSince(event))") }
             Log.write("finder cut n=\(cut.count) cut_ms=\(EventTap.msSince(event))")
             show(pending: cut.count, "scissors", String(format: L("Đã cắt %d mục", "Cut %d items"), cut.count))

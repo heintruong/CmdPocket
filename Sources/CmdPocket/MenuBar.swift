@@ -32,10 +32,30 @@ final class MenuBar: NSObject, NSPopoverDelegate {
         if popover != nil { return close() }
         // The transient popover already closed on this click's mouse-down; don't reopen it.
         if Date().timeIntervalSince(closedAt) < 0.25 { return }
-        show()
+        present()
     }
 
+    /// Programmatic open (first launch, capture without Screen Recording).
     func show() {
+        guard popover == nil, let button = item?.button else { return }
+        // Right after launch the status window isn't in the menu bar yet (0 high at 0,0, then below the screen, then at the
+        // left edge, then sliding in) and a popover shown then lands in a corner: show once it is placed (first-launch popover).
+        if let w = button.window, !Self.placed(w) {
+            guard waitingForPlacement.isEmpty else { return }
+            waitingForPlacement = [NSWindow.didMoveNotification, NSWindow.didResizeNotification].map {
+                NotificationCenter.default.addObserver(forName: $0, object: w, queue: .main) { [weak self] _ in
+                    guard let self, Self.placed(w) else { return }
+                    self.waitingForPlacement.forEach(NotificationCenter.default.removeObserver)
+                    self.waitingForPlacement = []
+                    self.present()
+                }
+            }
+            return
+        }
+        present()
+    }
+
+    private func present() {
         guard popover == nil, let button = item?.button else { return }
         AppModel.shared.refreshPermissions()
         let host = NSHostingController(rootView: PopoverView(model: .shared))
@@ -48,6 +68,17 @@ final class MenuBar: NSObject, NSPopoverDelegate {
         popover = p
         NSApp.activate(ignoringOtherApps: true)
         p.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        // Status button not on screen yet (first launch) → no popover; don't keep a dead one that eats the next click.
+        if !p.isShown { popover = nil }
+    }
+
+    private var waitingForPlacement: [NSObjectProtocol] = []
+    private static func placed(_ w: NSWindow) -> Bool {
+        // ponytail: "placed" = off the left edge (the Apple menu lives there) and top flush with a screen's top (±1 pt,
+        // the slide-in ends at maxY = screen top + 1 on macOS 27). Heuristic from observed frames; revisit if macOS changes.
+        w.frame.height > 0 && w.frame.minX > 0 && NSScreen.screens.contains {
+            $0.frame.minX < w.frame.midX && w.frame.midX < $0.frame.maxX && abs($0.frame.maxY - w.frame.maxY) <= 1
+        }
     }
 
     func close() { popover?.performClose(nil) }

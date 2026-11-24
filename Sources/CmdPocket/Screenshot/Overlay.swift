@@ -814,7 +814,7 @@ private final class Button: NSButton {
     var selected = false {
         didSet {
             layer?.backgroundColor = selected ? NSColor.controlAccentColor.cgColor : nil
-            contentTintColor = selected ? .white : nil
+            contentTintColor = selected ? .white : .labelColor
         }
     }
 
@@ -830,6 +830,7 @@ private final class Button: NSButton {
         self.image = image
         imagePosition = .imageOnly
         isBordered = false
+        contentTintColor = .labelColor  // default borderless tint is grey: the large width dot read as a grey swatch
         wantsLayer = true
         layer?.cornerRadius = 6
         toolTip = tip

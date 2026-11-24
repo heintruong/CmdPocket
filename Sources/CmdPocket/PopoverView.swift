@@ -99,6 +99,17 @@ struct Card<Content: View>: View {
     }
 }
 
+/// Label leading, switch trailing (UI §2); a bare `.switch` hugs its label outside a Form.
+struct TrailingSwitch: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack {
+            configuration.label
+            Spacer()
+            Toggle("", isOn: configuration.$isOn).toggleStyle(.switch).labelsHidden()
+        }
+    }
+}
+
 struct WarningLine: View {
     let text: String
     var body: some View {
@@ -122,13 +133,13 @@ struct KeepAwakeControls: View {
         Toggle(isOn: Binding(get: { model.displayAwake }, set: { ka.setDisplayAwake($0) })) {
             Text(verbatim: L("Giữ màn hình sáng", "Keep display on"))
         }
-        .toggleStyle(.switch)
+        .toggleStyle(TrailingSwitch())
         if showDescriptions { HintLine(text: L("Màn hình không tự tắt khi bạn không dùng máy.", "The display won't sleep while you're idle.")) }
         HStack {
             Toggle(isOn: Binding(get: { model.lidClosed }, set: { ka.setLidClosed($0) })) {
                 Text(verbatim: L("Gập máy vẫn chạy", "Run with lid closed"))
             }
-            .toggleStyle(.switch)
+            .toggleStyle(TrailingSwitch())
             .disabled(!model.lidState.toggleEnabled)
             if model.lidState == .busy { ProgressView().controlSize(.small) }
         }
@@ -256,6 +267,7 @@ struct PopoverView: View {
                 cascadeButton(.cascadeForward, "arrow.down.right", L("Xếp từ trên trái", "From top left"), b)
                 cascadeButton(.cascadeBackward, "arrow.up.left", L("Xếp từ dưới phải", "From bottom right"), b)
             }
+            .font(.callout)
             .disabled(!model.accessibility)
             if model.accessibility { windowsHint(b).map { HintLine(text: $0) } } else { WarningLine(text: Copy.needAX) }
         }
@@ -289,7 +301,7 @@ struct PopoverView: View {
                 WarningLine(text: Copy.needAX)
             }
             Toggle(isOn: $swipe) { Text(verbatim: L("Vuốt 3 ngón", "3-finger swipe")) }
-                .toggleStyle(.switch)
+                .toggleStyle(TrailingSwitch())
                 .disabled(!model.accessibility)
             if swipe { HintLine(text: L("Vuốt ngang 3 ngón để chuyển cửa sổ", "Swipe sideways with 3 fingers to switch")) }
             if !model.screenRecording { HintLine(text: Copy.noThumbs) }

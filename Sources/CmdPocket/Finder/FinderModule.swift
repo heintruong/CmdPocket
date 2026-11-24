@@ -18,8 +18,13 @@ final class FinderModule: Module {
         guard let event else { return }
         let code = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
         // Text editing (rename, search) or AX error → Finder gets the original key, unchanged.
-        let focused = AX.attr(AXUIElementCreateApplication(EventTap.shared.frontmostPID), kAXFocusedUIElementAttribute, as: AXUIElement.self)
-        guard let focused, !FinderCut.isTextInput(role: AX.attr(focused, kAXRoleAttribute), subrole: AX.attr(focused, kAXSubroleAttribute))
+        // ponytail: the re-post lands after keys typed during the AX query (≤100 ms); deciding needs AX, which the tap can't do.
+        let finder = AXUIElementCreateApplication(EventTap.shared.frontmostPID)
+        let focused = AX.attr(finder, kAXFocusedUIElementAttribute, as: AXUIElement.self)
+        guard let focused, !FinderCut.isTextInput(role: AX.attr(focused, kAXRoleAttribute), subrole: AX.attr(focused, kAXSubroleAttribute)),
+              // The tap's frontmost flag lags an app switch by a main-queue hop: ask Finder itself. Not frontmost →
+              // the key goes, unchanged, to whichever app is.
+              AX.attr(finder, kAXFrontmostAttribute, as: Bool.self) == true
         else { return EventTap.postKey(code, flags: event.flags) }
 
         let pb = NSPasteboard.general

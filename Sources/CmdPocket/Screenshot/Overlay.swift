@@ -226,6 +226,7 @@ final class Overlay: NSView, NSTextViewDelegate {
 
         p.contentView = self
         panel = p
+        EventTap.shared.suspendFinder(true)   // Finder may stay frontmost under us: our ⌘X/⌘V must not go to it
         p.makeKeyAndOrderFront(nil)   // key without activating the app (non-activating panel)
         p.makeFirstResponder(self)
         p.display()
@@ -239,6 +240,7 @@ final class Overlay: NSView, NSTextViewDelegate {
     func close() {
         guard let p = panel else { return }
         panel = nil
+        EventTap.shared.suspendFinder(false)
         p.orderOut(nil)
         CATransaction.begin()
         CATransaction.setDisableActions(true)

@@ -24,14 +24,17 @@ final class AltTabModule: Module {
     private var hud: HUD?
     private var swipe: SwipeTap?
 
+    private var started = false   // a stop() before start()'s deferred block runs must keep observers off
     private var isOpen = false
     private var token = 0
     private var items: [WindowItem] = []
     private var sel = 0
 
     func start() {
+        started = true
         // After apply() returns, i.e. after the tap is live: NSWorkspace stays off the launch → ready path.
         DispatchQueue.main.async { [self] in
+            guard started, observers.isEmpty else { return }
             let ws = NSWorkspace.shared, nc = ws.notificationCenter
             let apps = ws.runningApplications.filter { $0.activationPolicy == .regular }
             let front = ws.frontmostApplication?.processIdentifier
@@ -62,6 +65,7 @@ final class AltTabModule: Module {
     }
 
     func stop() {
+        started = false
         observers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
         observers = []
         end()
@@ -100,7 +104,9 @@ final class AltTabModule: Module {
         switch e {
         case .begin(let forward): open(forward: forward, t0: clock_gettime_nsec_np(CLOCK_UPTIME_RAW))
         case .step(let forward): step(forward)
-        case .end: commit()
+        case .end:
+            EventTap.shared.endSession()
+            commit()
         }
     }
 
@@ -125,6 +131,7 @@ final class AltTabModule: Module {
             if hud == nil {
                 hud = HUD()
                 hud!.onClick = { [weak self] i in
+                    EventTap.shared.endSession()
                     self?.sel = i
                     self?.commit()
                 }

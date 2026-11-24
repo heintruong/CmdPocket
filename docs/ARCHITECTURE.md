@@ -166,8 +166,8 @@ no staleness).
   `AXIsProcessTrusted()`. If creation fails (no permission) → permission card; retried on popover
   open / app activation (no polling).
 - `TapState` behind one `OSAllocatedUnfairLock` (uncontended, ~20 ns): `snapshot`, `session: UInt8?`
-  (AltTab hold mask), `recording: Bool`, `frontmostPID`, `finderFrontmost`. Main writes everything
-  except `session`; the tap thread owns `session`. `swallowedDown` (128-bit set of keyCodes) is
+  (AltTab hold mask), `recording: Bool`, `frontmostPID`, `finderFrontmost`, `finderSuspended` (screenshot overlay up). Main writes
+  everything except `session`; the tap thread sets `session`, main only clears it when the HUD closes by click/swipe. `swallowedDown` (128-bit set of keyCodes) is
   tap-thread-only, no lock.
 - Synthetic events: posted with `CGEventSource(stateID: .privateState)` and
   `eventSourceUserData = 0x434D4450` ("CMDP"), at `.cgSessionEventTap`.
@@ -184,11 +184,12 @@ flagsChanged: if let hold = session, mods(event) & hold != hold → session = ni
               return event                                                    // one bit test otherwise
 keyUp:        if swallowedDown.remove(keyCode) → return nil; return event
 keyDown:
+  if session != nil && hold keys not in event.flags → session = nil; main.async(commit)   // missed release
   if recording → main.async(recorded(keyCode, mods)); swallow                // lets users record ⌘Tab etc.
   if session != nil, let a = sessionKey(keyCode, mods)   // Tab, ⇧Tab, ←, →, Esc, Return (switch, O(1))
        → swallowedDown.insert; main.async(a); return nil  (Esc/Return also end session)
   guard let action = snapshot.table[key(keyCode, mods)] else return event
-  if action.module == .finder && !finderFrontmost → return event
+  if action.module == .finder && (!finderFrontmost || finderSuspended) → return event
   if action is altTab trigger → session = trigger mods minus ⇧
   swallowedDown.insert(keyCode); action.queue.async { module.handle(action[, event copy]) }; return nil
 ```
@@ -197,6 +198,7 @@ keyDown:
 - Quick ⌘Tab-and-release: `open` then `commit` are queued to main in order. `open` builds the list
   with selection = index 1 (previous window) and orders the HUD in; `commit` focuses index 1 and orders
   it out. Both usually run in one run-loop turn, so Core Animation never commits a HUD frame (no flash).
+- Recording is cancelled (as Esc) when another app activates, so it can't keep swallowing keys system-wide.
 - Frontmost tracking: one `NSWorkspace.didActivateApplicationNotification` observer owned by
   `EventTap` (exists only with the tap) writes `frontmostPID` and `finderFrontmost`
   (bundle id `com.apple.finder`). No IPC in the callback, ever.

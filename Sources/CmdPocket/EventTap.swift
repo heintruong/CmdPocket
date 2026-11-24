@@ -27,6 +27,8 @@ final class EventTap {
         var recording = false
         var frontmostPID: pid_t = 0
         var finderFrontmost = false
+        var finderSuspended = false  // screenshot overlay is key: ⌘X/⌘V belong to it, not Finder
+        var session: UInt8?          // AltTab hold mask; set by the tap, cleared by the tap or a HUD click
     }
     private let state = OSAllocatedUnfairLock(uncheckedState: State())
 
@@ -41,7 +43,6 @@ final class EventTap {
     // Tap thread only.
     private var threadPort: CFMachPort?
     private static var firstStart = true
-    private var session: UInt8?  // AltTab hold mask
     private var swallowedLo: UInt64 = 0, swallowedHi: UInt64 = 0  // keyCodes whose keyDown we ate
 
     // MARK: main-thread API
@@ -57,6 +58,12 @@ final class EventTap {
         state.withLockUnchecked { $0.recording = on }
         update()
     }
+
+    /// While the screenshot overlay (non-activating, so Finder can stay frontmost) is up.
+    func suspendFinder(_ on: Bool) { state.withLockUnchecked { $0.finderSuspended = on } }
+
+    /// The HUD closed on its own (click, swipe): later Tab/arrows while ⌘ is still held are ordinary keys again.
+    func endSession() { state.withLockUnchecked { $0.session = nil } }
 
     private func update() {
         let want = state.withLockUnchecked { !$0.snapshot.table.isEmpty || $0.recording }
@@ -86,7 +93,11 @@ final class EventTap {
         activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
         ) { [weak self] n in
-            self?.setFrontmost(n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)
+            guard let self else { return }
+            let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            setFrontmost(app)
+            // Recording swallows every key system-wide: switching to another app cancels it like Esc.
+            if app?.processIdentifier != getpid(), state.withLockUnchecked({ $0.recording }) { onRecord?(Hotkey(0x35, 0)) }
         }
     }
 
@@ -98,7 +109,7 @@ final class EventTap {
         activationObserver = nil
         TapThread.stop(p, rl) { [self] in
             threadPort = nil
-            session = nil
+            state.withLockUnchecked { $0.session = nil }
             swallowedLo = 0
             swallowedHi = 0
         }
@@ -147,10 +158,12 @@ final class EventTap {
     }
 
     private func endSessionIfReleased(_ flags: UInt64) {
-        if let hold = session, Hotkey.mods(flags: flags) & hold != hold {
-            session = nil
-            sendSession(.commit)
+        let ended = state.withLockUnchecked { s in
+            guard let hold = s.session, Hotkey.mods(flags: flags) & hold != hold else { return false }
+            s.session = nil
+            return true
         }
+        if ended { sendSession(.commit) }
     }
 
     private static func sessionKey(_ code: UInt16, _ mods: UInt8) -> SessionKey? {
@@ -186,6 +199,7 @@ final class EventTap {
         if event.getIntegerValueField(.eventSourceUserData) == EventTap.mark { return pass }
         let code = UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode)) & 127
         let mods = Hotkey.mods(flags: event.flags.rawValue)
+        endSessionIfReleased(event.flags.rawValue)  // the hold key's release flagsChanged can be missed
         let s = state.withLockUnchecked { $0 }
 
         if s.recording {
@@ -193,16 +207,16 @@ final class EventTap {
             DispatchQueue.main.async { EventTap.shared.onRecord?(Hotkey(code, mods)) }
             return nil
         }
-        if session != nil, let k = EventTap.sessionKey(code, mods) {
+        if s.session != nil, let k = EventTap.sessionKey(code, mods) {
             swallow(code)
-            if k == .cancel || k == .commit { session = nil }
+            if k == .cancel || k == .commit { endSession() }
             sendSession(k)
             return nil
         }
         guard let action = s.snapshot.table[Hotkey.tableKey(code, mods)], let module = s.snapshot.modules[action.module]
         else { return pass }
-        if action.module == .finder && !s.finderFrontmost { return pass }
-        if action.isAltTabTrigger { session = mods & ~Hotkey.shift }
+        if action.module == .finder && (!s.finderFrontmost || s.finderSuspended) { return pass }
+        if action.isAltTabTrigger { state.withLockUnchecked { $0.session = mods & ~Hotkey.shift } }
         swallow(code)
         let copy = event.copy()
         (action.queue == .main ? DispatchQueue.main : AX.queue).async {
@@ -240,13 +254,17 @@ enum TapThread {
         return rl!
     }
 
-    /// Invalidates the tap on its own thread (after `onThread`), then ends the thread.
+    /// Invalidates the tap on its own thread (after `onThread`), then ends the thread. Waits for that block, so a
+    /// tap started right after can't have its state cleared by the old thread (the callback never waits on main).
     static func stop(_ port: CFMachPort, _ rl: CFRunLoop, onThread: @escaping () -> Void = {}) {
+        let done = DispatchSemaphore(value: 0)
         CFRunLoopPerformBlock(rl, CFRunLoopMode.commonModes.rawValue) {
             CFMachPortInvalidate(port)
             onThread()
             CFRunLoopStop(CFRunLoopGetCurrent())
+            done.signal()
         }
         CFRunLoopWakeUp(rl)
+        done.wait()
     }
 }

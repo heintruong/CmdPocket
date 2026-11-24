@@ -62,6 +62,7 @@ final class WindowsModule: Module {
         case .cornerBR: snap(action, .bottomRight, t0, event)
         case .center, .restore, .nextDisplay, .prevDisplay: snap(action, nil, t0, event)
         case .cascadeForward, .cascadeBackward: cascade(backward: action == .cascadeBackward, t0)
+        case .swapUp, .swapDown: swap(up: action == .swapUp, t0)
         default: break
         }
     }
@@ -128,6 +129,28 @@ final class WindowsModule: Module {
             slide.run(x.w, key: k, pid: x.pid, from: x.frame, to: targets[i])
         }
         Log.write("cascade n=\(wins.count) backward=\(backward) ax_ms=\(ms(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- t0))")
+    }
+
+    // MARK: 4.4 swap within the stack
+
+    private func swap(up: Bool, _ t0: UInt64) {
+        guard !visibles.isEmpty, let pid = targetPID, let w = AX.focusedWindow(pid: pid), let f = AX.frame(w) else { return }
+        let myID = AX.windowID(w)
+        let v = visibles[Geometry.displayIndex(of: f, in: visibles)]
+        var others = onScreenWindows().filter { $0.id != myID }
+        var axByPid: [pid_t: [CGWindowID: AXUIElement]] = [:]
+        // Neighbour by CG bounds (cheap); only the winner is resolved via AX. Non-standard → drop and retry.
+        while let i = Geometry.stackNeighbor(of: f, among: others.map(\.bounds), on: v, up: up) {
+            let e = others[i]
+            guard let n = axWindow(e, &axByPid), AX.isStandard(n), let nf = AX.frame(n) else { others.remove(at: i); continue }
+            let (kw, kn) = (key(w), key(n))
+            settling[kw] = nil
+            settling[kn] = nil
+            slide.run(w, key: kw, pid: pid, from: f, to: CGRect(origin: nf.origin, size: f.size))
+            slide.run(n, key: kn, pid: e.pid, from: nf, to: CGRect(origin: f.origin, size: nf.size))
+            Log.write("swap up=\(up) ax_ms=\(ms(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- t0))")
+            return
+        }
     }
 
     // MARK: helpers

@@ -15,8 +15,15 @@ swift build -c release --arch arm64 --product CmdPocket
 swift build -c release --arch arm64 --product CmdPocketHelper
 BIN=$(swift build -c release --arch arm64 --show-bin-path)
 
-rm -rf build
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Library/LaunchDaemons"
+rm -rf "$APP" build/CmdPocket.zip  # keep build/AppIcon.icns (cached)
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Library/LaunchDaemons"
+# App icon: rendered by CoreGraphics, regenerated only when the script changed.
+if [ ! -f build/AppIcon.icns ] || [ Packaging/make-icon.swift -nt build/AppIcon.icns ]; then
+    rm -rf build/AppIcon.iconset
+    swift Packaging/make-icon.swift build/AppIcon.iconset
+    iconutil -c icns -o build/AppIcon.icns build/AppIcon.iconset
+fi
+cp build/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" Packaging/Info.plist > "$APP/Contents/Info.plist"
 HELPER="$APP/Contents/MacOS/CmdPocketHelper"
 cp "$BIN/CmdPocket" "$APP/Contents/MacOS/CmdPocket"

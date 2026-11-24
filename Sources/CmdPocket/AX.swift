@@ -95,6 +95,11 @@ enum AX {
         return id
     }
 
+    /// An app's AX windows keyed by CGWindowID (the CGWindowList ↔ AX bridge).
+    static func windowsByID(pid: pid_t) -> [CGWindowID: AXUIElement] {
+        Dictionary(windows(pid: pid).compactMap { w in windowID(w).map { ($0, w) } }, uniquingKeysWith: { a, _ in a })
+    }
+
     /// Unminimise → app frontmost → window main + raise (works from a background accessory app,
     /// where cooperative activation may ignore `NSRunningApplication.activate`).
     static func raise(_ w: AXUIElement, pid: pid_t) {

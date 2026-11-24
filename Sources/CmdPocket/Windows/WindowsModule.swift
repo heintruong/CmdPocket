@@ -181,10 +181,7 @@ final class WindowsModule: Module {
 
     /// AX element for a CG window, enumerating each app's AX windows at most once per action.
     private func axWindow(_ e: CGWin, _ cache: inout [pid_t: [CGWindowID: AXUIElement]]) -> AXUIElement? {
-        if cache[e.pid] == nil {
-            cache[e.pid] = Dictionary(AX.windows(pid: e.pid).compactMap { w in AX.windowID(w).map { ($0, w) } },
-                                      uniquingKeysWith: { a, _ in a })
-        }
+        if cache[e.pid] == nil { cache[e.pid] = AX.windowsByID(pid: e.pid) }
         return cache[e.pid]![e.id]
     }
 

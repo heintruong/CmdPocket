@@ -72,28 +72,15 @@ final class EventTap {
                                         userInfo: nil)
         else { return Log.write("tap.start failed") }
         port = p
-
-        let ready = DispatchSemaphore(value: 0)
-        var rl: CFRunLoop?
-        let t = Thread { [self] in
-            rl = CFRunLoopGetCurrent()
+        runLoop = TapThread.start(p, name: "cmdpocket.tap") { [self] in
             threadPort = p
-            CFRunLoopAddSource(rl, CFMachPortCreateRunLoopSource(nil, p, 0), .commonModes)
-            CGEvent.tapEnable(tap: p, enable: true)
-            ready.signal()
             if EventTap.firstStart {
                 EventTap.firstStart = false
                 Log.write("ready launch_ms=\(Log.msSinceStart())")
             } else {
                 Log.write("tap.start")
             }
-            CFRunLoopRun()
         }
-        t.name = "cmdpocket.tap"
-        t.qualityOfService = .userInteractive
-        t.start()
-        ready.wait()
-        runLoop = rl
         // After the tap is live: NSWorkspace's first use (LaunchServices) stays off the launch → ready path.
         setFrontmost(NSWorkspace.shared.frontmostApplication)
         activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -109,15 +96,12 @@ final class EventTap {
         runLoop = nil
         if let o = activationObserver { NSWorkspace.shared.notificationCenter.removeObserver(o) }
         activationObserver = nil
-        CFRunLoopPerformBlock(rl, CFRunLoopMode.commonModes.rawValue) { [self] in
-            CFMachPortInvalidate(p)
+        TapThread.stop(p, rl) { [self] in
             threadPort = nil
             session = nil
             swallowedLo = 0
             swallowedHi = 0
-            CFRunLoopStop(CFRunLoopGetCurrent())
         }
-        CFRunLoopWakeUp(rl)
         Log.write("tap.stop")
     }
 
@@ -232,5 +216,37 @@ final class EventTap {
     static func msSince(_ e: CGEvent?) -> Double {
         guard let e else { return 0 }
         return Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- e.timestamp) / 1e6
+    }
+}
+
+/// A tap's own thread + run loop (keyboard tap, swipe tap). A parked run loop costs nothing at idle.
+enum TapThread {
+    /// Starts the thread, enables `port` on it, runs `onThread` there, and returns its run loop once the tap is live.
+    static func start(_ port: CFMachPort, name: String, onThread: @escaping () -> Void) -> CFRunLoop {
+        let ready = DispatchSemaphore(value: 0)
+        var rl: CFRunLoop?
+        let t = Thread {
+            rl = CFRunLoopGetCurrent()
+            CFRunLoopAddSource(rl, CFMachPortCreateRunLoopSource(nil, port, 0), .commonModes)
+            CGEvent.tapEnable(tap: port, enable: true)
+            onThread()
+            ready.signal()
+            CFRunLoopRun()
+        }
+        t.name = name
+        t.qualityOfService = .userInteractive
+        t.start()
+        ready.wait()
+        return rl!
+    }
+
+    /// Invalidates the tap on its own thread (after `onThread`), then ends the thread.
+    static func stop(_ port: CFMachPort, _ rl: CFRunLoop, onThread: @escaping () -> Void = {}) {
+        CFRunLoopPerformBlock(rl, CFRunLoopMode.commonModes.rawValue) {
+            CFMachPortInvalidate(port)
+            onThread()
+            CFRunLoopStop(CFRunLoopGetCurrent())
+        }
+        CFRunLoopWakeUp(rl)
     }
 }

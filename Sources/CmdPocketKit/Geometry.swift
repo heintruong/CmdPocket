@@ -86,15 +86,23 @@ public enum Geometry {
     // MARK: Cascade (SPEC 4.2)
 
     /// Cascaded frames for `frames` given front-to-back; result is in the same order.
-    /// Forward: frontmost top-left; backward: frontmost bottom-right. Portrait windows keep their size in a
-    /// top-aligned strip packed right-to-left from the right edge; landscape ones cascade left of it.
-    public static func cascade(_ frames: [CGRect], in v: CGRect, backward: Bool = false) -> [CGRect] {
-        let portrait = frames.map { $0.height > $0.width * 1.15 }
+    /// Forward: frontmost top-left; backward: frontmost bottom-right. Portrait windows go in a column at the right
+    /// edge, frontmost rightmost: with `ratio` nil they keep their size (top-aligned, packed right-to-left); with a
+    /// `ratio` (SPEC 4.5) the column is `ratio` × visible width (clamped) split equally, full height each.
+    /// Landscape ones cascade left of the column. `portrait` overrides the per-window aspect test.
+    public static func cascade(_ frames: [CGRect], in v: CGRect, backward: Bool = false,
+                               ratio: Double? = nil, portrait: [Bool]? = nil) -> [CGRect] {
+        let portrait = portrait ?? frames.map(isPortrait)
         let allPortrait = !portrait.contains(false)
         var out = frames
         var stripLeft = v.maxX
-        if !allPortrait {
-            for i in frames.indices where portrait[i] {
+        let column = allPortrait ? [] : frames.indices.filter { portrait[$0] }
+        if let r = ratio, !column.isEmpty {
+            let w = v.width * CGFloat(clampColumnRatio(r)) / CGFloat(column.count)
+            for (k, i) in column.enumerated() { out[i] = CGRect(x: v.maxX - CGFloat(k + 1) * w, y: v.minY, width: w, height: v.height) }
+            stripLeft = v.maxX - CGFloat(column.count) * w
+        } else {
+            for i in column {
                 let r = clamp(CGRect(x: stripLeft - frames[i].width, y: v.minY, width: frames[i].width, height: frames[i].height), into: v)
                 out[i] = r
                 stripLeft = r.minX
@@ -116,6 +124,31 @@ public enum Geometry {
             out[i] = CGRect(x: area.minX + step * dx, y: area.minY + step * dy, width: w, height: h)
         }
         return out
+    }
+
+    // MARK: Portrait column (SPEC 4.5)
+
+    /// Column width as a fraction of the visible width: the column keeps ≥ 15 % (still usable for a phone
+    /// emulator on a laptop screen), the landscape cluster ≥ 35 % (its 90 % windows stay readable).
+    public static let columnRatioRange: ClosedRange<Double> = 0.15...0.65
+    /// One ⌃⌥= / ⌃⌥- press.
+    public static let columnRatioStep = 0.1
+
+    /// Portrait = taller than 1.15 × its width (SPEC 4.2).
+    public static func isPortrait(_ r: CGRect) -> Bool { r.height > r.width * 1.15 }
+
+    public static func clampColumnRatio(_ r: Double) -> Double {
+        min(max(r, columnRatioRange.lowerBound), columnRatioRange.upperBound)
+    }
+
+    /// Ratio for a column `width` points wide in `v`, clamped.
+    public static func columnRatio(fromColumnWidth width: CGFloat, in v: CGRect) -> Double {
+        clampColumnRatio(Double(width / v.width))
+    }
+
+    /// `r` one step wider or narrower, clamped.
+    public static func stepColumnRatio(_ r: Double, wider: Bool) -> Double {
+        clampColumnRatio(r + (wider ? columnRatioStep : -columnRatioStep))
     }
 
     // MARK: Swap (SPEC 4.4)

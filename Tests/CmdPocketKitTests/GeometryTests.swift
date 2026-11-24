@@ -139,6 +139,59 @@ let land = CGRect(x: 10, y: 10, width: 800, height: 600)
     #expect(Geometry.cascade([land, sq], in: V)[1] == CGRect(x: 100, y: 80, width: 900, height: 720))
 }
 
+// MARK: Portrait column ratio (SPEC 4.5)
+
+@Test func columnRatioOnePortrait() {
+    let p = CGRect(x: 0, y: 300, width: 360, height: 700)
+    let f = Geometry.cascade([land, p, land, land], in: V, ratio: 0.3)
+    #expect(near(f[1], CGRect(x: 700, y: 0, width: 300, height: 800)))     // fills the column, full height
+    #expect(near(f[0], CGRect(x: 0, y: 0, width: 630, height: 720)))       // cluster cascades in the 700 pt left
+    #expect(near(f[2], CGRect(x: 35, y: 40, width: 630, height: 720)))
+    #expect(near(f[3], CGRect(x: 70, y: 80, width: 630, height: 720)))
+    // backward keeps the column, mirrors the cluster
+    let b = Geometry.cascade([land, p, land, land], in: V, backward: true, ratio: 0.3)
+    #expect(near(b[1], f[1]) && near(b[0], f[3]) && near(b[3], f[0]))
+}
+
+@Test func columnRatioClamps() {
+    let p = CGRect(x: 0, y: 0, width: 300, height: 600)
+    #expect(near(Geometry.cascade([land, p], in: V, ratio: 0.05)[1], CGRect(x: 850, y: 0, width: 150, height: 800)))
+    let wide = Geometry.cascade([land, p], in: V, ratio: 0.9)
+    #expect(near(wide[1], CGRect(x: 350, y: 0, width: 650, height: 800)))
+    #expect(near(wide[0], CGRect(x: 0, y: 0, width: 350, height: 800)))   // cluster keeps 35 %
+}
+
+@Test func columnRatioTwoPortraitsSplitEqually() {
+    let p1 = CGRect(x: 0, y: 0, width: 360, height: 700), p2 = CGRect(x: 0, y: 0, width: 240, height: 500)
+    let f = Geometry.cascade([p1, land, p2, land], in: V, ratio: 0.4)
+    #expect(near(f[0], CGRect(x: 800, y: 0, width: 200, height: 800)))     // frontmost portrait rightmost
+    #expect(near(f[2], CGRect(x: 600, y: 0, width: 200, height: 800)))
+    #expect(near(f[1], CGRect(x: 0, y: 0, width: 540, height: 720)) && near(f[3], CGRect(x: 60, y: 80, width: 540, height: 720)))
+}
+
+@Test func columnRatioIgnoredWithoutColumn() {
+    let p = CGRect(x: 0, y: 0, width: 300, height: 600)
+    #expect(Geometry.cascade([p, p], in: V, ratio: 0.3) == Geometry.cascade([p, p], in: V))       // all portrait
+    #expect(Geometry.cascade([land, land], in: V, ratio: 0.3) == Geometry.cascade([land, land], in: V))
+    #expect(Geometry.cascade([land, p], in: V, ratio: nil) == Geometry.cascade([land, p], in: V))  // natural
+}
+
+@Test func columnPortraitOverride() {
+    // A column window made wide by a large ratio still counts as the column on the next cascade.
+    let wasColumn = CGRect(x: 350, y: 0, width: 650, height: 800)
+    let f = Geometry.cascade([land, wasColumn], in: V, ratio: 0.5, portrait: [false, true])
+    #expect(near(f[1], CGRect(x: 500, y: 0, width: 500, height: 800)) && near(f[0], CGRect(x: 0, y: 0, width: 500, height: 800)))
+}
+
+@Test func columnRatioMath() {
+    #expect(abs(Geometry.columnRatio(fromColumnWidth: 250, in: V) - 0.25) < 1e-9)
+    #expect(Geometry.columnRatio(fromColumnWidth: 50, in: V) == 0.15)
+    #expect(Geometry.columnRatio(fromColumnWidth: 900, in: V) == 0.65)
+    #expect(abs(Geometry.stepColumnRatio(0.3, wider: true) - 0.4) < 1e-9)
+    #expect(abs(Geometry.stepColumnRatio(0.3, wider: false) - 0.2) < 1e-9)
+    #expect(Geometry.stepColumnRatio(0.6, wider: true) == 0.65 && Geometry.stepColumnRatio(0.2, wider: false) == 0.15)
+}
+
 // MARK: Swap
 
 @Test func swapNeighboursByScreenPosition() {

@@ -1,12 +1,230 @@
 import AppKit
 import CmdPocketKit
 
-// Stub: filled in by the module engineer (ARCHITECTURE §7).
+/// One switcher entry. `ax` is filled for windows found via Accessibility (off-screen/minimised ones);
+/// on-screen ones are resolved at commit.
+struct WindowItem {
+    let id: CGWindowID
+    let pid: pid_t
+    var title: String
+    let app: String
+    var icon: CGImage?
+    let bounds: CGRect
+    var minimized = false
+    var ax: AXUIElement?
+}
+
+/// M2 Chuyển cửa sổ (SPEC §5, ARCHITECTURE §7). Session state, MRU and the HUD live on main; AX on `AX.queue`.
 final class AltTabModule: Module {
     let id = ModuleID.altTab
-    func start() {}
-    func stop() {}
-    func handle(_ action: Action, event: CGEvent?) {}
+
+    private var observers: [NSObjectProtocol] = []
+    private var appMRU: [pid_t] = []             // regular apps, most recently activated first
+    private var icons: [pid_t: CGImage] = [:]    // 96 px; rasterising an app icon cold costs 20–70 ms (PERF.md)
+    private var hud: HUD?
+
+    private var isOpen = false
+    private var token = 0
+    private var items: [WindowItem] = []
+    private var sel = 0
+
+    func start() {
+        // After apply() returns, i.e. after the tap is live: NSWorkspace stays off the launch → ready path.
+        DispatchQueue.main.async { [self] in
+            let ws = NSWorkspace.shared, nc = ws.notificationCenter
+            let apps = ws.runningApplications.filter { $0.activationPolicy == .regular }
+            let front = ws.frontmostApplication?.processIdentifier
+            appMRU = apps.map(\.processIdentifier).filter { $0 == front } + apps.map(\.processIdentifier).filter { $0 != front }
+            func app(_ n: Notification) -> NSRunningApplication? { n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication }
+            observers = [
+                nc.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] n in
+                    guard let self, let a = app(n), a.activationPolicy == .regular else { return }
+                    appMRU.removeAll { $0 == a.processIdentifier }
+                    appMRU.insert(a.processIdentifier, at: 0)
+                    warmIcons([a])
+                },
+                nc.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) { [weak self] n in
+                    guard let self, let a = app(n), a.activationPolicy == .regular, !appMRU.contains(a.processIdentifier) else { return }
+                    appMRU.append(a.processIdentifier)
+                    warmIcons([a])
+                },
+                nc.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] n in
+                    guard let self, let pid = app(n)?.processIdentifier else { return }
+                    appMRU.removeAll { $0 == pid }
+                    icons[pid] = nil
+                },
+            ]
+            // The process's first CGWindowList call costs ~55 ms (PERF.md): pay it now, not on the first ⌘Tab.
+            DispatchQueue.global(qos: .utility).async { _ = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) }
+            warmIcons(apps)
+        }
+    }
+
+    func stop() {
+        observers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
+        observers = []
+        end()
+        appMRU = []
+        icons = [:]
+        hud = nil
+    }
+
+    func handle(_ action: Action, event: CGEvent?) {
+        open(forward: !(event?.flags.contains(.maskShift) ?? false), t0: event?.timestamp ?? clock_gettime_nsec_np(CLOCK_UPTIME_RAW))
+    }
+
     /// Hold-session keys from the tap (main thread).
-    func session(_ key: SessionKey) {}
+    func session(_ key: SessionKey) {
+        switch key {
+        case .next: step(true)
+        case .prev: step(false)
+        case .commit: commit()
+        case .cancel: end()
+        }
+    }
+
+    // MARK: session
+
+    private func open(forward: Bool, t0: UInt64) {
+        if isOpen { return step(forward) }
+        isOpen = true
+        token &+= 1
+        let regular = Set(appMRU), me = getpid()
+        let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        items = info.compactMap { d in
+            guard var it = Self.item(d, regular: regular), it.pid != me else { return nil }
+            it.icon = icon(it.pid)
+            return it
+        }
+        sel = items.count < 2 ? 0 : forward ? 1 : items.count - 1
+        let tk = token
+        // One hop later, so a commit already queued behind this open (quick ⌘Tab-and-release) runs first: no HUD flash.
+        DispatchQueue.main.async { [self] in
+            guard isOpen, token == tk else { return }
+            if hud == nil {
+                hud = HUD()
+                hud!.onClick = { [weak self] i in
+                    self?.sel = i
+                    self?.commit()
+                }
+            }
+            hud!.show(items, selection: sel, t0: t0)
+            appendOffscreen(tk)
+        }
+    }
+
+    private func step(_ forward: Bool) {
+        guard isOpen, !items.isEmpty else { return }
+        sel = (sel + (forward ? 1 : items.count - 1)) % items.count
+        hud?.select(sel)
+    }
+
+    private func commit() {
+        guard isOpen else { return }
+        let item = items.indices.contains(sel) ? items[sel] : nil
+        let shown = hud?.isVisible ?? false
+        end()
+        guard let item else { return }
+        let t0 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+        AX.queue.async {
+            let w = item.ax ?? AX.windowsByID(pid: item.pid)[item.id]
+            if let w {
+                AX.raise(w, pid: item.pid)
+            } else {   // not exposed via AX (e.g. another Space): activate the app only
+                if let app = NSRunningApplication(processIdentifier: item.pid), app.isHidden { app.unhide() }
+                AX.set(AXUIElementCreateApplication(item.pid), kAXFrontmostAttribute, kCFBooleanTrue)
+            }
+            let ms = Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- t0) / 1e6
+            Log.write("alttab focus_ms=\(String(format: "%.2f", ms)) hud=\(shown ? 1 : 0) ax=\(w != nil ? 1 : 0)")
+        }
+    }
+
+    private func end() {
+        isOpen = false
+        items = []
+        hud?.close()
+    }
+
+    // MARK: window list
+
+    /// A CGWindowList entry that can be switched to: layer 0, visible, ≥ 50×50 pt, owned by a regular app.
+    private static func item(_ d: [String: Any], regular: Set<pid_t>) -> WindowItem? {
+        guard d[kCGWindowLayer as String] as? Int == 0, (d[kCGWindowAlpha as String] as? Double ?? 0) > 0,
+              let pid = d[kCGWindowOwnerPID as String] as? pid_t, regular.contains(pid),
+              let id = d[kCGWindowNumber as String] as? CGWindowID,
+              let b = d[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: b as CFDictionary),
+              r.width >= 50, r.height >= 50
+        else { return nil }
+        let app = d[kCGWindowOwnerName as String] as? String ?? ""
+        let name = d[kCGWindowName as String] as? String ?? ""   // needs Screen Recording
+        return WindowItem(id: id, pid: pid, title: name.isEmpty ? app : name, app: app, bounds: r)
+    }
+
+    /// Minimised (and any other AX-visible off-screen) windows, ordered by app MRU, appended after the first frame.
+    /// Off-screen CG windows AX doesn't know are dropped: on this Mac they are hidden helper windows (some titled),
+    /// so a title is not enough to tell them from a window on another Space.
+    // ponytail: windows on other Spaces show only if their app exposes them via AX; SkyLight SPI would be needed otherwise.
+    private func appendOffscreen(_ tk: Int) {
+        let known = Set(items.map(\.id)), mru = appMRU
+        AX.queue.async { [self] in
+            let t0 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+            let info = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+            var byPid: [pid_t: [CGWindowID: AXUIElement]] = [:]
+            var extra: [WindowItem] = []
+            for d in info where d[kCGWindowIsOnscreen as String] as? Bool != true {
+                guard var it = Self.item(d, regular: Set(mru)), !known.contains(it.id) else { continue }
+                if byPid[it.pid] == nil { byPid[it.pid] = AX.windowsByID(pid: it.pid) }
+                guard let w = byPid[it.pid]![it.id] else { continue }
+                it.minimized = AX.isMinimized(w)
+                guard it.minimized || AX.isStandard(w) else { continue }   // minimised windows report subrole AXDialog
+                it.ax = w
+                if let t = AX.title(w), !t.isEmpty { it.title = t }
+                extra.append(it)
+            }
+            let rank = Dictionary(mru.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+            extra = extra.enumerated().sorted { (rank[$0.1.pid] ?? .max, $0.0) < (rank[$1.1.pid] ?? .max, $1.0) }.map(\.1)
+            Log.write("alttab offscreen n=\(extra.count) ax_ms=\(String(format: "%.2f", Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- t0) / 1e6))")
+            guard !extra.isEmpty else { return }
+            DispatchQueue.main.async { [self] in
+                guard isOpen, token == tk else { return }
+                items += extra.map { var it = $0; it.icon = icon(it.pid); return it }
+                hud?.update(items)
+            }
+        }
+    }
+
+    // MARK: icons
+
+    private func icon(_ pid: pid_t) -> CGImage? {
+        if let i = icons[pid] { return i }
+        let i = NSRunningApplication(processIdentifier: pid).flatMap(Self.render)
+        icons[pid] = i
+        return i
+    }
+
+    /// Rasterises missing icons off main (cold IconServices decode), stores them on main.
+    private func warmIcons(_ apps: [NSRunningApplication]) {
+        let missing = apps.filter { icons[$0.processIdentifier] == nil }
+        guard !missing.isEmpty else { return }
+        DispatchQueue.global(qos: .utility).async {
+            let done = missing.compactMap { a in Self.render(a).map { (a.processIdentifier, $0) } }
+            DispatchQueue.main.async { [self] in
+                for (pid, img) in done where icons[pid] == nil && appMRU.contains(pid) { icons[pid] = img }
+            }
+        }
+    }
+
+    /// 96 px (48 pt @2x) is enough for both the 48 pt placeholder and the 16 pt title icon.
+    private static func render(_ app: NSRunningApplication) -> CGImage? {
+        guard let icon = app.icon,
+              let ctx = CGContext(data: nil, width: 96, height: 96, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+        else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+        icon.draw(in: NSRect(x: 0, y: 0, width: 96, height: 96))
+        NSGraphicsContext.restoreGraphicsState()
+        return ctx.makeImage()
+    }
 }

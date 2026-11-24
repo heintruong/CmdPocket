@@ -25,6 +25,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         s.resume()
         sigterm = s
 
+        // Lid-closed mode left on by a previous run (SPEC §8) → off. After ready; no-op unless our marker is set.
+        DispatchQueue.main.async { ModuleRegistry.shared.keepAwake.cleanUpStaleLid() }
+
         if !Settings.d.bool(forKey: "general.launched") {
             Settings.d.set(true, forKey: "general.launched")
             AppModel.shared.welcome = true

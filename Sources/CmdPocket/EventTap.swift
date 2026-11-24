@@ -40,6 +40,7 @@ final class EventTap {
 
     // Tap thread only.
     private var threadPort: CFMachPort?
+    private static var firstStart = true
     private var session: UInt8?  // AltTab hold mask
     private var swallowedLo: UInt64 = 0, swallowedHi: UInt64 = 0  // keyCodes whose keyDown we ate
 
@@ -86,7 +87,12 @@ final class EventTap {
             CFRunLoopAddSource(rl, CFMachPortCreateRunLoopSource(nil, p, 0), .commonModes)
             CGEvent.tapEnable(tap: p, enable: true)
             ready.signal()
-            Log.write("ready launch_ms=\(Log.msSinceStart())")
+            if EventTap.firstStart {
+                EventTap.firstStart = false
+                Log.write("ready launch_ms=\(Log.msSinceStart())")
+            } else {
+                Log.write("tap.start")
+            }
             CFRunLoopRun()
         }
         t.name = "cmdpocket.tap"

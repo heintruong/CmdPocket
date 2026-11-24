@@ -1,0 +1,112 @@
+# CmdPocket
+
+App menu bar gọn nhẹ cho macOS: 5 tiện ích hay dùng trong một icon, nghỉ là không tốn CPU (0.0 %).
+Giao diện tiếng Việt (tiếng Anh khi ngôn ngữ hệ thống không phải tiếng Việt). Mỗi module bật/tắt riêng;
+module tắt thì không tốn gì và phím tắt của nó trả lại cho hệ thống.
+
+| Module | Làm gì |
+|---|---|
+| Cửa sổ | Chia nửa, góc, phóng to, căn giữa, chuyển màn hình; xếp chồng (cascade) và đổi chỗ trong chồng. |
+| Chuyển cửa sổ | ⌘Tab theo từng **cửa sổ** (có ảnh thu nhỏ), tuỳ chọn vuốt 3 ngón trên trackpad. |
+| Finder | ⌘X cắt file, ⌘V chuyển vào thư mục đang mở. |
+| Chụp màn hình | Chọn vùng, chú thích (bút, mũi tên, khung, chữ, làm mờ), ⌘C chép PNG / ⌘S lưu. |
+| Giữ máy thức | Giữ màn hình sáng; giữ máy chạy khi gập nắp (kể cả không cắm màn ngoài). |
+
+### Phím tắt mặc định
+
+Đổi được trong **Cài đặt › Phím tắt** (trừ ⌘Tab/⌥Tab và ⌘X/⌘V của Finder).
+
+| Hành động | Phím |
+|---|---|
+| Nửa trái / phải / trên / dưới | ⌃⌥← / ⌃⌥→ / ⌃⌥↑ / ⌃⌥↓ |
+| Phóng to / Căn giữa | ⌃⌥↩ / ⌃⌥C |
+| Góc trên trái / trên phải / dưới trái / dưới phải | ⌃⌥U / ⌃⌥I / ⌃⌥J / ⌃⌥K |
+| Khôi phục khung cũ | ⌃⌥⌫ |
+| Sang màn hình kế / trước | ⌥⌘→ / ⌥⌘← |
+| Xếp chồng từ trên trái / từ dưới phải | ⌃⌥[ / ⌃⌥] |
+| Đổi chỗ với cửa sổ trên / dưới | ⌃⌥⇧↑ / ⌃⌥⇧↓ |
+| Mở trình chuyển cửa sổ | ⌘Tab (hoặc ⌥Tab, chọn trong Cài đặt) |
+| Cắt / chuyển file trong Finder | ⌘X / ⌘V |
+| Chụp vùng màn hình | ⌘⇧1 |
+
+## Yêu cầu
+
+- macOS 14 trở lên, máy Apple Silicon.
+- Command Line Tools (`xcode-select --install`). Không cần Xcode.
+
+## Build và test
+
+```sh
+scripts/test.sh              # unit test (Swift Testing)
+./build.sh                   # build release, ký, đóng gói build/CmdPocket.app + .zip, cài đè /Applications và mở lại
+./build.sh --no-install      # chỉ build + ký + zip, không cài
+```
+
+`./build.sh` thoát êm bản đang chạy (để nó dọn dẹp) trước khi cài đè.
+
+## Tạo identity ký (một lần)
+
+```sh
+scripts/setup-signing-identity.sh
+```
+
+Tạo chứng chỉ tự ký `CmdPocket Self-Signed` trong login keychain. macOS gắn quyền Trợ năng / Ghi màn hình với
+chữ ký của app, nên khi mọi bản build đều ký cùng một identity thì **quyền được giữ qua các lần build**.
+Script hỏi mật khẩu đăng nhập (để tin cậy chứng chỉ); lần `codesign` đầu có thể hỏi quyền dùng khoá — chọn
+"Luôn cho phép".
+
+Chưa có identity thì `build.sh` ký ad-hoc và in cảnh báo: mỗi lần build macOS quên quyền (phải cấp lại), và
+chế độ "Gập máy vẫn chạy" không dùng được (trình trợ giúp từ chối bản không ký).
+
+## Cấp quyền
+
+Mở **Cài đặt hệ thống › Quyền riêng tư & Bảo mật** (nút "Mở Cài đặt" trong popover mở thẳng đúng trang):
+
+- **Trợ năng**: bật CmdPocket. Cần cho mọi phím tắt, chia cửa sổ, chuyển cửa sổ, Finder.
+- **Ghi màn hình** (Ghi màn hình & âm thanh hệ thống): bật CmdPocket. Cần cho chụp màn hình; với chuyển cửa sổ
+  chỉ dùng cho ảnh thu nhỏ. Có thể phải mở lại CmdPocket sau khi cấp.
+
+## Cho phép trình trợ giúp "Gập máy vẫn chạy"
+
+Chế độ này cần quyền root nên dùng một trình trợ giúp hệ thống (chỉ nhận lệnh bật/tắt, chỉ nghe CmdPocket đã ký).
+Lần đầu bật công tắc, macOS yêu cầu cho phép một lần: **Cài đặt hệ thống › Cài đặt chung › Mục đăng nhập**,
+mục **"Cho phép chạy nền"** → bật CmdPocket, rồi quay lại bật công tắc. Chế độ này không được nhớ: mỗi lần mở
+app nó tắt; thoát app thì tắt trước khi thoát. Kiểm tra: `pmset -g | grep -i sleepdisabled` (1 = đang giữ).
+
+Máy vẫn toả nhiệt khi gập — đừng bỏ vào balo.
+
+## Log chẩn đoán
+
+`~/Library/Logs/CmdPocket/CmdPocket.log` (bật/tắt trong **Cài đặt › Chung › Chẩn đoán**, nút "Mở thư mục log").
+`scripts/perf.sh latency` đọc độ trễ từ file này.
+
+## Gỡ cài đặt
+
+1. Tắt "Gập máy vẫn chạy" (nếu đang bật), rồi **Thoát** CmdPocket từ popover.
+2. Tắt CmdPocket trong **Cài đặt hệ thống › Cài đặt chung › Mục đăng nhập › Cho phép chạy nền** (nếu đã cho phép trình trợ giúp).
+3. Xoá app và dữ liệu:
+
+   ```sh
+   rm -rf /Applications/CmdPocket.app
+   defaults delete com.heintruong.cmdpocket
+   rm -rf ~/Library/Logs/CmdPocket
+   ```
+
+4. Tuỳ chọn: xoá CmdPocket khỏi danh sách Trợ năng và Ghi màn hình. Ảnh đã lưu nằm ở `~/Downloads/Screenshots`.
+
+## Hiệu năng
+
+Nghỉ: 0.0 % CPU, không timer, không polling; bộ nhớ ~15–20 MB (phys_footprint); khởi động → nhận phím tắt ~95 ms;
+.app < 1 MB. Số đo đầy đủ và cách đo: [docs/PERF.md](docs/PERF.md) (`scripts/perf.sh`).
+
+## Tài liệu
+
+- [docs/SPEC.md](docs/SPEC.md) — đặc tả hành vi
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — kiến trúc
+- [docs/UI.md](docs/UI.md) — giao diện và câu chữ
+- [docs/PERF.md](docs/PERF.md) — số đo hiệu năng
+- [docs/TESTING.md](docs/TESTING.md) — checklist kiểm thử tay
+
+## Giấy phép
+
+Chưa chọn giấy phép.

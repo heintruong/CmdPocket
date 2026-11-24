@@ -1,0 +1,47 @@
+import CoreGraphics
+import Testing
+@testable import CmdPocketKit
+
+private let big = CGSize(width: 1856, height: 980)   // 80 % × 70 % of a 2320×1400 visible frame
+
+@Test func gridPicksLargestTierAndHugsContent() {
+    let g = SwitcherGrid(count: 3, max: big)
+    #expect(g.card.width == 200 && g.cols == 3 && g.rows == 1 && g.visibleRows == 1)
+    #expect(g.size == CGSize(width: 16 * 2 + 3 * 200 + 2 * 12, height: 16 * 2 + g.card.height))
+    #expect(g.well == CGRect(x: 6, y: 6, width: 188, height: 118))          // 16:10
+    #expect(g.frame(2) == CGRect(x: 16 + 2 * 212, y: 16, width: 200, height: g.card.height))
+}
+
+@Test func gridWrapsAtEightColumnsAndShrinksTier() {
+    let g = SwitcherGrid(count: 25, max: big)
+    #expect(g.cols == 8 && g.rows == 4 && g.card.width == 200)
+    #expect(g.frame(8).minY == 16 + g.card.height + 12 && g.frame(8).minX == 16)
+    let small = SwitcherGrid(count: 25, max: CGSize(width: 1100, height: 500))   // 200: 5 cols × 5 rows too tall
+    #expect(small.card.width < 200 && small.size.height <= 500 && small.size.width <= 1100)
+}
+
+@Test func gridScrollsOnlyWhen120Overflows() {
+    let g = SwitcherGrid(count: 40, max: CGSize(width: 700, height: 300))
+    #expect(g.card.width == 120 && g.visibleRows < g.rows && g.size.height <= 300)
+    #expect(g.scroll(keeping: 0, from: 0) == 0)
+    let last = 39
+    let s = g.scroll(keeping: last, from: 0)
+    #expect(s == g.rows - g.visibleRows)
+    #expect(g.frame(last, scroll: s).maxY <= g.size.height)
+    #expect(g.scroll(keeping: 0, from: s) == 0)                               // wrap back to the top
+}
+
+@Test func gridHitTestAndEmptyState() {
+    let g = SwitcherGrid(count: 5, max: big)
+    #expect(g.index(at: CGPoint(x: 20, y: 20), scroll: 0, count: 5) == 0)
+    #expect(g.index(at: CGPoint(x: 16 + 212 + 5, y: 20), scroll: 0, count: 5) == 1)
+    #expect(g.index(at: CGPoint(x: 16 + 205, y: 20), scroll: 0, count: 5) == nil)   // in the gap
+    #expect(g.index(at: CGPoint(x: 5, y: 5), scroll: 0, count: 5) == nil)
+    #expect(SwitcherGrid(count: 0, max: big).size == SwitcherGrid.emptySize)
+}
+
+@Test func aspectFitCentres() {
+    let r = SwitcherGrid.aspectFit(CGSize(width: 1000, height: 1000), in: CGRect(x: 6, y: 6, width: 188, height: 118))
+    #expect(r == CGRect(x: 41, y: 6, width: 118, height: 118))
+    #expect(SwitcherGrid.aspectFit(.zero, in: CGRect(x: 0, y: 0, width: 10, height: 10)) == CGRect(x: 0, y: 0, width: 10, height: 10))
+}

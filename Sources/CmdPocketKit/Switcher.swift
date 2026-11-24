@@ -1,0 +1,77 @@
+import CoreGraphics
+
+/// AltTab HUD grid (UI §5): fixed-size cards, largest width tier that fits, rows scroll only in the 120 pt tier.
+/// Coordinates are top-left origin, in points, relative to the panel.
+public struct SwitcherGrid: Equatable, Sendable {
+    public static let tiers: [CGFloat] = [200, 160, 120]
+    public static let padding: CGFloat = 16, gap: CGFloat = 12, inset: CGFloat = 6, titleRow: CGFloat = 20, maxCols = 8
+    public static let emptySize = CGSize(width: 240, height: 72)
+
+    public let card: CGSize
+    public let cols: Int, rows: Int, visibleRows: Int
+    public let size: CGSize
+
+    /// Thumbnail area (16:10) inside a card.
+    public var well: CGRect {
+        let w = card.width - 2 * Self.inset
+        return CGRect(x: Self.inset, y: Self.inset, width: w, height: (w * 10 / 16).rounded())
+    }
+
+    /// Title row (16 pt icon + text) under the well.
+    public var titleFrame: CGRect { CGRect(x: Self.inset, y: well.maxY + 4, width: well.width, height: Self.titleRow) }
+
+    public static func cardSize(_ width: CGFloat) -> CGSize {
+        let w = width - 2 * inset
+        return CGSize(width: width, height: inset + (w * 10 / 16).rounded() + 4 + titleRow + 4)
+    }
+
+    /// `count` cards in at most `max` (80 % × 70 % of the visible frame).
+    public init(count: Int, max: CGSize) {
+        let p = Self.padding, g = Self.gap
+        func fit(_ w: CGFloat) -> (cols: Int, rows: Int, h: CGFloat) {
+            let cols = Swift.max(1, Swift.min(count, Self.maxCols, Int((max.width - 2 * p + g) / (w + g))))
+            let rows = (count + cols - 1) / cols
+            return (cols, rows, 2 * p + CGFloat(rows) * Self.cardSize(w).height + CGFloat(rows - 1) * g)
+        }
+        let w = Self.tiers.first { fit($0).h <= max.height } ?? Self.tiers.last!
+        let f = fit(w)
+        card = Self.cardSize(w)
+        cols = f.cols
+        rows = f.rows
+        visibleRows = Swift.max(1, Swift.min(f.rows, Int((max.height - 2 * p + g) / (card.height + g))))
+        size = count == 0 ? Self.emptySize
+            : CGSize(width: 2 * p + CGFloat(cols) * card.width + CGFloat(cols - 1) * g,
+                     height: 2 * p + CGFloat(visibleRows) * card.height + CGFloat(visibleRows - 1) * g)
+    }
+
+    /// Card `i` with the first visible row `scroll`.
+    public func frame(_ i: Int, scroll: Int = 0) -> CGRect {
+        let r = i / cols - scroll, c = i % cols
+        return CGRect(x: Self.padding + CGFloat(c) * (card.width + Self.gap),
+                      y: Self.padding + CGFloat(r) * (card.height + Self.gap), width: card.width, height: card.height)
+    }
+
+    /// First visible row after moving the selection to `sel` (no scroll unless the row left the view).
+    public func scroll(keeping sel: Int, from current: Int) -> Int {
+        let r = sel / cols
+        if r < current { return r }
+        if r >= current + visibleRows { return r - visibleRows + 1 }
+        return current
+    }
+
+    /// Index under a point, nil between cards or past the last card.
+    public func index(at p: CGPoint, scroll: Int, count: Int) -> Int? {
+        let c = Int((p.x - Self.padding) / (card.width + Self.gap)), r = Int((p.y - Self.padding) / (card.height + Self.gap))
+        guard p.x >= Self.padding, p.y >= Self.padding, c < cols, r < visibleRows else { return nil }
+        let i = (r + scroll) * cols + c
+        return i < count && frame(i, scroll: scroll).contains(p) ? i : nil
+    }
+
+    /// Largest rect of `size`'s aspect centred in `r`.
+    public static func aspectFit(_ size: CGSize, in r: CGRect) -> CGRect {
+        guard size.width > 0, size.height > 0 else { return r }
+        let s = Swift.min(r.width / size.width, r.height / size.height)
+        let w = (size.width * s).rounded(), h = (size.height * s).rounded()
+        return CGRect(x: r.midX - w / 2, y: r.midY - h / 2, width: w, height: h)
+    }
+}

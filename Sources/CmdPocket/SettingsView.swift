@@ -225,7 +225,6 @@ private struct ScreenshotTab: View {
     @ObservedObject var model: AppModel
     @AppStorage("module.screenshot") private var on = true
     @AppStorage("screenshot.retina") private var retina = false
-    private let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads/Screenshots")
     var body: some View {
         Form {
             ModuleOnSection(.screenshot)
@@ -242,7 +241,7 @@ private struct ScreenshotTab: View {
                         Text(verbatim: L("Thư mục lưu", "Save folder"))
                         Spacer()
                         Text(verbatim: "~/Downloads/Screenshots").textSelection(.enabled)
-                        Button(L("Hiện trong Finder", "Show in Finder")) { openFolder(folder) }
+                        Button(L("Hiện trong Finder", "Show in Finder")) { openFolder(Export.folder) }
                     }
                     HStack {
                         Text(verbatim: Action.screenshot.title)

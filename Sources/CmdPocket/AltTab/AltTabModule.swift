@@ -170,12 +170,11 @@ final class AltTabModule: Module {
             let w = item.ax ?? AX.windowsByID(pid: item.pid)[item.id]
             if let w {
                 AX.raise(w, pid: item.pid)
-            } else {   // not exposed via AX (e.g. another Space): activate the app only
-                if let app = NSRunningApplication(processIdentifier: item.pid), app.isHidden { app.unhide() }
-                AX.set(AXUIElementCreateApplication(item.pid), kAXFrontmostAttribute, kCFBooleanTrue)
+            } else {   // not exposed via AX (another Space, or the app refuses AX): activate the app only
+                AX.activate(pid: item.pid)
             }
             let ms = Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- t0) / 1e6
-            Log.write("alttab focus_ms=\(String(format: "%.2f", ms)) hud=\(shown ? 1 : 0) ax=\(w != nil ? 1 : 0)")
+            Log.write("alttab focus_ms=\(String(format: "%.2f", ms)) hud=\(shown ? 1 : 0) ax=\(w != nil ? 1 : 0) pid=\(item.pid)")
         }
     }
 

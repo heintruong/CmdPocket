@@ -100,14 +100,23 @@ enum AX {
         Dictionary(windows(pid: pid).compactMap { w in windowID(w).map { ($0, w) } }, uniquingKeysWith: { a, _ in a })
     }
 
-    /// Unminimise → app frontmost → window main + raise (works from a background accessory app,
-    /// where cooperative activation may ignore `NSRunningApplication.activate`).
+    /// Unminimise → app frontmost → window main + raise.
     static func raise(_ w: AXUIElement, pid: pid_t) {
         if isMinimized(w) { set(w, kAXMinimizedAttribute, kCFBooleanFalse) }
-        if let app = NSRunningApplication(processIdentifier: pid), app.isHidden { app.unhide() }
-        set(AXUIElementCreateApplication(pid), kAXFrontmostAttribute, kCFBooleanTrue)
+        activate(pid: pid)
         set(w, kAXMainAttribute, kCFBooleanTrue)
-        AXUIElementPerformAction(w, kAXRaiseAction as CFString)
+        let err = AXUIElementPerformAction(w, kAXRaiseAction as CFString)
+        if err != .success { Log.write("ax.raise err=\(err.rawValue)") }
+    }
+
+    /// Unhide + app frontmost via AX. If the app refuses (an Electron app answered kAXErrorAPIDisabled to a
+    /// trusted client) or times out, `NSRunningApplication.activate()`, which doesn't go through the app's AX:
+    /// it brings the app's key window, so the chosen window only if it is that one.
+    static func activate(pid: pid_t) {
+        let app = NSRunningApplication(processIdentifier: pid)
+        if app?.isHidden == true { app?.unhide() }
+        guard set(AXUIElementCreateApplication(pid), kAXFrontmostAttribute, kCFBooleanTrue) != .success else { return }
+        Log.write("ax.activate fallback pid=\(pid) ok=\(app?.activate() ?? false)")
     }
 }
 

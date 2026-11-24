@@ -295,7 +295,9 @@ Fill-in (async, never blocks the first frame; dropped if the session ended — s
   Minimized windows keep the icon. Close → all thumbnails/`ax` refs released, panel kept empty.
 
 Commit: `AX.raise` on `AX.queue` (unminimize, frontmost, main, raise); no AX element (other Space
-without AX exposure) → activate the owning app only (documented limitation). Esc → close, no focus.
+without AX exposure, or the app refuses AX) → activate the owning app only (documented limitation).
+App activation = AX `kAXFrontmostAttribute`; if the app answers an error (an Electron app was seen answering
+`kAXErrorAPIDisabled` to a trusted client) → `NSRunningApplication.activate()`. Esc → close, no focus.
 
 Swipe (`SwipeTap`, only while `altTab.swipe`): second tap on the tap thread, `.listenOnly`, mask
 `1 << 29` (NSEventTypeGesture). Callback: `NSEvent(cgEvent:)?.allTouches()` → `[(id, normalizedPosition)]`

@@ -17,6 +17,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
             AppModel.shared.refreshPermissions()
         }
+        // Accessibility grant/revoke in System Settings → re-check live, without waiting for the popover. The system
+        // posts this distributed notification when the trusted list changes; TCC settles a moment later. Zero idle cost.
+        DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.accessibility.api"), object: nil, queue: .main) { _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { AppModel.shared.refreshPermissions() }
+        }
 
         // SIGTERM (build.sh's pkill) → normal terminate so modules clean up. kqueue-backed: zero idle cost.
         signal(SIGTERM, SIG_IGN)

@@ -11,6 +11,7 @@ final class MenuBar: NSObject, NSPopoverDelegate {
 
     func install() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.autosaveName = "CmdPocket"  // stable name: the ⌘-dragged position survives relaunches and rebuilds
         item.button?.target = self
         item.button?.action = #selector(toggle)
         self.item = item

@@ -72,6 +72,9 @@ enum Copy {
     static let needSR = L("Cần quyền Ghi màn hình", "Needs Screen Recording permission")
     static let openSettings = L("Mở Cài đặt", "Open Settings")
     static let noThumbs = L("Chưa có quyền Ghi màn hình: chỉ hiện icon, không có ảnh thu nhỏ.", "No Screen Recording permission: icons only, no thumbnails.")
+    // A grant made for an earlier build with another signature stays "on" in the list but doesn't apply to this one.
+    static let axStale = L("Đã bật mà vẫn báo thiếu? Xoá CmdPocket khỏi danh sách (−) rồi thêm lại.",
+                           "Already on but still listed as missing? Remove CmdPocket from the list (−), then add it again.")
     static let axWhy = L("Cho phím tắt, chia cửa sổ và Finder.", "For shortcuts, window snapping and Finder.")
     static let srWhy = L("Cho chụp màn hình và ảnh thu nhỏ cửa sổ.", "For screenshots and window thumbnails.")
     static let lidWarn = L("Máy vẫn toả nhiệt khi gập — đừng bỏ vào balo.", "Your Mac still gets warm when closed — don't put it in a bag.")
@@ -238,7 +241,10 @@ struct PopoverView: View {
         VStack(alignment: .leading, spacing: 6) {
             Label { Text(verbatim: L("Cần cấp quyền", "Permissions needed")) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
                 .font(.callout.weight(.semibold))
-            if missingAX { permRow(L("Trợ năng", "Accessibility"), Copy.axWhy, Permissions.openAccessibility) }
+            if missingAX {
+                permRow(L("Trợ năng", "Accessibility"), Copy.axWhy, Permissions.openAccessibility)
+                Text(verbatim: Copy.axStale).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             if missingSR {
                 permRow(L("Ghi màn hình", "Screen Recording"), Copy.srWhy, Permissions.openScreenRecording)
                 Text(verbatim: L("Có thể cần mở lại CmdPocket sau khi cấp.", "You may need to reopen CmdPocket after granting."))

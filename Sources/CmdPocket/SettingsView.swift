@@ -196,7 +196,6 @@ private struct AltTabTab: View {
                         Text(verbatim: L("⌥Tab (giữ nguyên ⌘Tab của macOS)", "⌥Tab (keeps macOS ⌘Tab)")).tag(false)
                     } label: { Text(verbatim: L("Mở trình chuyển bằng", "Open the switcher with")) }
                     .pickerStyle(.radioGroup)
-                    if !model.screenRecording { HintLine(text: Copy.noThumbs) }
                 }
                 Section {
                     Toggle(isOn: $swipe) {
@@ -213,6 +212,7 @@ private struct AltTabTab: View {
                             }
                         }
                     }
+                    if !model.screenRecording { HintLine(text: Copy.noThumbs) }   // UI §4.3: last, after the hint box
                 }
             }
             .disabled(!on)

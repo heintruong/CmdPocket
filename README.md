@@ -75,6 +75,15 @@ app nó tắt; thoát app thì tắt trước khi thoát. Kiểm tra: `pmset -g 
 
 Máy vẫn toả nhiệt khi gập — đừng bỏ vào balo.
 
+## Không thấy icon trên thanh menu?
+
+Thanh menu tự ẩn các icon không đủ chỗ (máy có notch, hoặc quá nhiều icon). CmdPocket vẫn chạy:
+
+- Mở lại CmdPocket từ **Applications**, Spotlight hoặc Launchpad → hiện cửa sổ **Cài đặt**.
+- Dọn chỗ: giữ ⌘ và kéo icon của app khác ra khỏi thanh menu, hoặc tắt bớt mục trong **Cài đặt hệ thống ›
+  Thanh menu** (macOS 26 trở lên; bản cũ hơn: **Trung tâm điều khiển**).
+- Giữ ⌘ và kéo icon CmdPocket tới chỗ muốn — vị trí được nhớ.
+
 ## Log chẩn đoán
 
 `~/Library/Logs/CmdPocket/CmdPocket.log` (bật/tắt trong **Cài đặt › Chung › Chẩn đoán**, nút "Mở thư mục log").
@@ -97,7 +106,7 @@ Máy vẫn toả nhiệt khi gập — đừng bỏ vào balo.
 ## Hiệu năng
 
 Nghỉ: 0.0 % CPU, không timer, không polling; bộ nhớ ~15–20 MB (phys_footprint); khởi động → nhận phím tắt ~95 ms;
-.app < 1 MB. Số đo đầy đủ và cách đo: [docs/PERF.md](docs/PERF.md) (`scripts/perf.sh`).
+.app < 2 MB (icon ~0.8 MB). Số đo đầy đủ và cách đo: [docs/PERF.md](docs/PERF.md) (`scripts/perf.sh`).
 
 ## Tài liệu
 

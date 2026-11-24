@@ -40,6 +40,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Opened again (Finder, Spotlight, Launchpad) while running → Settings: the way in when the menu bar hides our icon.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        SettingsWindow.shared.show()
+        return false
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         ModuleRegistry.shared.stopAll()
         return .terminateNow

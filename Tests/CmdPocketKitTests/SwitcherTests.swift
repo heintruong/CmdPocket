@@ -49,8 +49,11 @@ private let big = CGSize(width: 1856, height: 980)   // 80 % × 70 % of a 2320×
 // Two displays side by side (CG coords): 2320×1305 primary, 1512×982 to its right, top-aligned at y=170.
 private let screens = [CGRect(x: 0, y: 0, width: 2320, height: 1305), CGRect(x: 2320, y: 170, width: 1512, height: 982)]
 
-@Test func currentDisplayFollowsFrontWindowThenMouse() {
-    #expect(SwitcherDisplay.current(front: CGRect(x: 2400, y: 300, width: 800, height: 500), mouse: .zero, screens: screens) == 1)
+@Test func currentDisplayFollowsMouseThenFrontWindow() {
+    let frontOn1 = CGRect(x: 2400, y: 300, width: 800, height: 500)
+    #expect(SwitcherDisplay.current(front: frontOn1, mouse: CGPoint(x: 10, y: 10), screens: screens) == 0)       // mouse wins
+    #expect(SwitcherDisplay.current(front: .init(x: 100, y: 100, width: 500, height: 400), mouse: CGPoint(x: 3000, y: 600), screens: screens) == 1)
+    #expect(SwitcherDisplay.current(front: frontOn1, mouse: CGPoint(x: 1000, y: 2000), screens: screens) == 1)   // mouse off every screen → front window
     #expect(SwitcherDisplay.current(front: nil, mouse: CGPoint(x: 3000, y: 600), screens: screens) == 1)
     #expect(SwitcherDisplay.current(front: nil, mouse: CGPoint(x: 10, y: 10), screens: screens) == 0)
     #expect(SwitcherDisplay.current(front: nil, mouse: CGPoint(x: 5000, y: 600), screens: screens) == 1)   // off every screen → nearest

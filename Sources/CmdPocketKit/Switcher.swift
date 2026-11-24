@@ -79,9 +79,11 @@ public struct SwitcherGrid: Equatable, Sendable {
 /// "Only windows on the current display" (SPEC §5 option). Rects are CG/AX coordinates (top-left origin),
 /// `screens` = full display frames in the same coordinates.
 public enum SwitcherDisplay {
-    /// The display holding the frontmost window's centre, else the one under the mouse (nearest if off every screen).
+    /// The display under the mouse; if the mouse is on no screen, the one holding the frontmost window's centre,
+    /// else the display nearest the mouse.
     public static func current(front: CGRect?, mouse: CGPoint, screens: [CGRect]) -> Int {
-        Geometry.displayIndex(of: front ?? CGRect(origin: mouse, size: .zero), in: screens)
+        if let i = screens.firstIndex(where: { $0.contains(mouse) }) { return i }
+        return Geometry.displayIndex(of: front ?? CGRect(origin: mouse, size: .zero), in: screens)
     }
 
     /// Whether a window belongs to `display`: its centre is there (nearest display if its centre is off every screen).

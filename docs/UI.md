@@ -188,7 +188,7 @@ the top of Chung, key `general.launchAtLogin`.
   `alttab.trigger.opt` (macOS ⌘Tab untouched). One control instead of "replace system ⌘Tab" + "trigger
   key": the two settings only make sense together.
 - Toggle `alttab.currentDisplay` (same section, under the picker; default off): the HUD lists only windows
-  whose centre is on the current display (the frontmost window's display, else the mouse's) and appears there.
+  whose centre is on the current display (the display under the mouse pointer; if it can't be resolved, the frontmost window's display) and appears there.
   Minimised/off-screen windows count by their last known frame.
 - Toggle `alttab.swipe` with description `alttab.swipe.desc`.
 - Below it, a hint box (shown always, `.secondary`, `info.circle`): `alttab.swipe.hint` +
@@ -260,8 +260,8 @@ A list would be lighter but hides the thumbnails that SPEC already pays for.
   no animation. Background `NSVisualEffectView` material `.hudWindow`, state `.active`, corner radius 16.
   (Behind-window blur over a mostly static desktop for a short-lived panel. If Instruments shows
   WindowServer cost, swap to solid `windowBackgroundColor` — layout unchanged.)
-- Centered on the screen containing the mouse pointer (visible frame); with `alttab.currentDisplay` on, on the
-  current display instead.
+- Centered on the screen containing the mouse pointer (visible frame), whether `alttab.currentDisplay` is on or off
+  (the current display is the mouse's display).
 - Max size: 80% width × 70% height of that visible frame. Padding 16, gap 12.
 
 ```

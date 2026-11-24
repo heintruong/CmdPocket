@@ -1,1 +1,45 @@
-print("CmdPocket")
+import AppKit
+import CmdPocketKit
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var sigterm: DispatchSourceSignal?
+
+    func applicationDidFinishLaunching(_ note: Notification) {
+        Settings.register()
+        AX.setGlobalTimeout()
+        ModuleRegistry.shared.apply()  // module start()s + tap (logs "ready launch_ms=")
+        MenuBar.shared.install()       // after the tap: the symbol image costs ~30 ms
+
+        // Settings changes (in-process writes only) → restart modules / rebuild the table.
+        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { _ in
+            ModuleRegistry.shared.apply()
+        }
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            AppModel.shared.refreshPermissions()
+        }
+
+        // SIGTERM (build.sh's pkill) → normal terminate so modules clean up. kqueue-backed: zero idle cost.
+        signal(SIGTERM, SIG_IGN)
+        let s = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        s.setEventHandler { NSApp.terminate(nil) }
+        s.resume()
+        sigterm = s
+
+        if !Settings.d.bool(forKey: "general.launched") {
+            Settings.d.set(true, forKey: "general.launched")
+            AppModel.shared.welcome = true
+            MenuBar.shared.show()
+        }
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        ModuleRegistry.shared.stopAll()
+        return .terminateNow
+    }
+}
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.accessory)  // LSUIElement in the bundle; also right when run as a bare binary
+app.run()

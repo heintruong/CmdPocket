@@ -102,7 +102,7 @@ Idle wakeups: a bare `NSStatusItem` app gets 1 system-driven wakeup per 60 s on 
 | Budget | — | < 200 ms | 0.0 / ≤ 10 ms / ≤ 1 / 0 | < 40 MB / < 40 MB | (reference) | < 8 MB | snap < 16, HUD < 50, overlay < 100, copy < 150 | — |
 | Core (no modules active: 5 stubs on, tap running) | 9fab1f1 | 93 ms (90) | 0.0 / 10 ms / 1 / 0.0 | 13.6 / 29.3 MB | 73.4 / 99.4 MB | 448 KB / 172 KB | — | PASS (RSS: see above) |
 | M1 Windows (+ core perf fixes) | 0cab96d | 93 ms (485) | 0.0 / 50 ms¹ / 1 / 0.0 | 13.5 / 29.0 MB | 71.1 / 96.9 MB | 500 KB / 196 KB | snap 2.09 / 6.37 (n=39); cascade ax_ms 4.51 / 16.94 (n=9, 3 windows); swap ax_ms 1.73 / 2.32 (n=6) | PASS |
-| M2 AltTab | | | | | | | HUD: | |
+| M2 AltTab | de395f2 | 91 ms (461) | 0.0 / 0 ms / 1 / 0.0 | 15.0 / 30.6 MB (33.4 after popover + AltTab²) | 65.1 / 93.6 MB | 608 KB / 236 KB | HUD first_frame 5.64 / 19.45 (n=25, 26 windows); thumbs 515–600 ms for 26; focus_ms 3–20 (debug) | PASS |
 | M4 Screenshot | | | | | | | overlay: · copy 1x: · copy @2x: | |
 | M3 Finder + M5 Keep awake | | | | | | | | |
 | Final (all 5 modules) | | | | | | | | |
@@ -133,4 +133,21 @@ Idle wakeups: a bare `NSStatusItem` app gets 1 system-driven wakeup per 60 s on 
   before the actions. The extra threads after actions are libdispatch workers parked in
   `__workq_kernreturn` (no timer, no port). The earlier figure came from `top -l 2 … | tail -1`, which prints
   IDLEW cumulative since launch, so it grew with the wakeups spent during the actions themselves.
-
+- ² M2 memory (release, `phys_footprint`): the first HUD session adds a one-time +4.6 MB (panel kept per ARCHITECTURE,
+  Core Animation text/layers, ScreenCaptureKit connection; without thumbnails +2.5 MB); every later session returns
+  to the same value (19.2 → 19.7 open → 19.2 MB after close, 3 sessions). Worst case measured: popover open/close, then
+  two sessions with 26 thumbnails → 35.9 MB while the HUD is open, 33.4 MB 60 s after close. Headroom for M3–M5: ~6.6 MB.
+  Idle footprint rose 13.5 → 15.0 MB (96 px icon cache per regular app + MRU list + warmed CGWindowList).
+- M2 latency: release `.build/release/CmdPocket` from the shell, scratch apps A (1 window) + B (20 windows) + the
+  user's 5 windows = 26 cards, 25 ⌘Tab sessions each ended with Esc (scratch app frontmost). `first_frame_ms` = key
+  event timestamp → panel ordered front + `display()` + `CATransaction.flush()` (committed to the window server;
+  pixels follow at the next composite). First session after launch 7.7–9.1 ms, warm 2.3–6.5 ms. A HyperMac instance
+  (also hooking ⌘Tab) was running; our later head-inserted tap swallowed ⌘Tab first in every session (no other
+  window appeared mid-session).
+- M2 cold costs found and moved off the hot path (module start, utility queue): the process's first
+  `CGWindowListCopyWindowInfo` call ~55 ms (warm: 0.45 ms on-screen, 2.9 ms `.optionAll`); first icon rasterise
+  20–70 ms per app (NSRunningApplication.icon picks a 256 px rep) → 96 px CGImage cache per pid, filled at start and
+  on app launch/activation, dropped on terminate.
+- M2 idle with `altTab.swipe` on (listen-only gesture tap alive): 0.0 % CPU, 0 idle wakeups in 60 s, energy 0.0 after
+  5 sessions. The mouse was in use, the trackpad not touched, so this shows the tap costs nothing without touches;
+  gesture callbacks while touching were not measured.

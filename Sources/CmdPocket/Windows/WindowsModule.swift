@@ -12,6 +12,7 @@ final class WindowsModule: Module {
     private var originals = RestoreStore<UInt>()
     private var settling: [UInt: Int] = [:]             // window → latest snap; entries live ≤ 75 ms
     private var seq = 0
+    private let slide = Slide()
 
     #if DEBUG
     /// Test hook: target only this pid's windows (never the user's) and use it as the frontmost app.
@@ -33,6 +34,7 @@ final class WindowsModule: Module {
         if let o = screenObserver { NotificationCenter.default.removeObserver(o) }
         screenObserver = nil
         AX.queue.async { [self] in
+            slide.cancelAll()
             originals.removeAll()
             settling.removeAll()
         }
@@ -59,6 +61,7 @@ final class WindowsModule: Module {
         case .cornerBL: snap(action, .bottomLeft, t0, event)
         case .cornerBR: snap(action, .bottomRight, t0, event)
         case .center, .restore, .nextDisplay, .prevDisplay: snap(action, nil, t0, event)
+        case .cascadeForward, .cascadeBackward: cascade(backward: action == .cascadeBackward, t0)
         default: break
         }
     }
@@ -82,6 +85,7 @@ final class WindowsModule: Module {
             target = layout.map { Geometry.frame($0, in: v) } ?? Geometry.centered(f, in: v)
         }
         if action != .restore { originals.record(k, current: f) }
+        slide.cancel(k)
         AX.setFrame(w, target, pid: pid)
         let t1 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
         Log.write("snap \(action.rawValue) ax_ms=\(ms(t1 &- t0)) key_ms=\(event.map { ms(t1 &- $0.timestamp) } ?? "-")")
@@ -104,6 +108,28 @@ final class WindowsModule: Module {
         }
     }
 
+    // MARK: 4.2 cascade
+
+    private func cascade(backward: Bool, _ t0: UInt64) {
+        guard !visibles.isEmpty else { return }
+        var axByPid: [pid_t: [CGWindowID: AXUIElement]] = [:]
+        let all: [(w: AXUIElement, pid: pid_t, frame: CGRect)] = onScreenWindows().compactMap { e in
+            guard let w = axWindow(e, &axByPid), AX.isStandard(w), !AX.isMinimized(w), let f = AX.frame(w) else { return nil }
+            return (w, e.pid, f)
+        }
+        guard let front = all.first else { return }
+        let screen = Geometry.displayIndex(of: front.frame, in: visibles)
+        let wins = all.filter { Geometry.displayIndex(of: $0.frame, in: visibles) == screen }
+        let targets = Geometry.cascade(wins.map(\.frame), in: visibles[screen], backward: backward)
+        for (i, x) in wins.enumerated() {
+            let k = key(x.w)
+            originals.record(k, current: x.frame)
+            settling[k] = nil
+            slide.run(x.w, key: k, pid: x.pid, from: x.frame, to: targets[i])
+        }
+        Log.write("cascade n=\(wins.count) backward=\(backward) ax_ms=\(ms(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- t0))")
+    }
+
     // MARK: helpers
 
     private var targetPID: pid_t? {
@@ -113,6 +139,31 @@ final class WindowsModule: Module {
 
     /// Restore/animation key: CGWindowID, or the element hash (high bit set) if the SPI is unavailable.
     private func key(_ w: AXUIElement) -> UInt { AX.windowID(w).map { UInt($0) } ?? (CFHash(w) | 1 << 63) }
+
+    private struct CGWin { let id: CGWindowID; let pid: pid_t; let bounds: CGRect }
+
+    /// On-screen layer-0 windows of other apps, front to back (CG bounds are AX coordinates).
+    private func onScreenWindows() -> [CGWin] {
+        let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        let me = getpid()
+        return info.compactMap { d in
+            guard d[kCGWindowLayer as String] as? Int == 0,
+                  let id = d[kCGWindowNumber as String] as? CGWindowID,
+                  let pid = d[kCGWindowOwnerPID as String] as? pid_t, pid != me, testPID == nil || pid == testPID,
+                  let b = d[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: b as CFDictionary)
+            else { return nil }
+            return CGWin(id: id, pid: pid, bounds: r)
+        }
+    }
+
+    /// AX element for a CG window, enumerating each app's AX windows at most once per action.
+    private func axWindow(_ e: CGWin, _ cache: inout [pid_t: [CGWindowID: AXUIElement]]) -> AXUIElement? {
+        if cache[e.pid] == nil {
+            cache[e.pid] = Dictionary(AX.windows(pid: e.pid).compactMap { w in AX.windowID(w).map { ($0, w) } },
+                                      uniquingKeysWith: { a, _ in a })
+        }
+        return cache[e.pid]![e.id]
+    }
 
     private func ms(_ ns: UInt64) -> String { String(format: "%.2f", Double(ns) / 1e6) }
 }

@@ -39,6 +39,7 @@ Sources/CmdPocket/            the AppKit app (executable)
   SettingsView.swift          SwiftUI settings window content + shortcut recorder
   Windows/WindowsModule.swift      snap, cascade, swap, restore, display move
   Windows/Slide.swift              slide animator
+  Windows/Column.swift             live cascade column: ⌃⌥= / ⌃⌥-, edge-drag observer (SPEC 4.5)
   AltTab/AltTabModule.swift        MRU, session, window list, focusing
   AltTab/HUD.swift                 HUD panel + cells
   AltTab/SwipeTap.swift            gesture listen tap → SwipeRecognizer
@@ -97,7 +98,7 @@ created in `start()`/on use). On launch and on every settings change it:
 `Action` (Kit enum, `String` raw values used as settings keys) carries `module`, `defaultHotkey`,
 `queue` (`.main` or `.ax`) and `isFixed`. Actions:
 `snapLeft/Right/Top/Bottom, maximize, center, cornerTL/TR/BL/BR, restore, nextDisplay, prevDisplay,
-cascadeForward, cascadeBackward, swapUp, swapDown` (windows, `.ax`);
+cascadeForward, cascadeBackward, cascadeWider, cascadeNarrower, swapUp, swapDown` (windows, `.ax`);
 `altTabCmd` (⌘Tab, only if `altTab.replaceCmdTab`), `altTabOpt` (⌥Tab) (altTab, `.main`);
 `finderCut` ⌘X, `finderPaste` ⌘V (finder, `.ax`, **fixed**: they mirror Finder's own edit keys);
 `screenshot` ⌘⇧1 (`.main`).
@@ -117,6 +118,7 @@ Settings (UserDefaults, `register(defaults:)` at launch; nothing else persisted)
 | `module.windows` / `.altTab` / `.finder` / `.screenshot` / `.keepAwake` | Bool | true |
 | `hotkeys` | [String: String] action → `"keyCode:mods"`, `""` = unbound; overrides only | absent |
 | `windows.displayMove` | `"keepSize"` / `"scale"` | `keepSize` |
+| `windows.cascadeRatio` | Double, portrait column / visible width (SPEC 4.5) | absent = natural size |
 | `altTab.replaceCmdTab` | Bool | true |
 | `altTab.swipe` | Bool | false |
 | `screenshot.retina` | Bool (false = 1x) | false |
@@ -255,6 +257,20 @@ clears RestoreStore.
   right-to-left; landscape get 0.9·vw × 0.9·vh, step = 0.1·v / (n−1) (n = 1 → full visible), forward =
   frontmost top-left, backward = frontmost bottom-right, cascading in the area left of the portrait
   strip; all portrait → treat all as landscape. Record originals, then slide.
+- **Column split** (SPEC 4.5, `Column.swift`): a cascade with both a column and a cluster becomes the one
+  `live: Live` (windows, roles, visible frame, laid frames). `Geometry.cascade(…, ratio:, portrait:)` lays it out;
+  roles are fixed for the layout (a 65 % column looks landscape) and remembered per window for the next cascade
+  while the window is still where we put it. ⌃⌥= / ⌃⌥- step `Geometry.stepColumnRatio` from the current column
+  width and re-flow (column + cluster via Slide). Edge drag: one `AXObserver` per column app
+  (resized/moved/destroyed on the column windows only), source on the **main** run loop (always running, never
+  the tap thread); the callback only hops to `AX.queue`. Our own changes are filtered by a quiet window
+  (slide + 150 ms), after which the actual frames are read once and become the reference (Terminal rounds
+  sizes). First user event: lazy liveness (cluster frames within 3 pt, column on the display) → else tear down.
+  Then a one-shot 180 ms `DispatchSourceTimer` re-armed per event, re-armed again while the left button is down
+  (never set a frame mid-drag); on settle column width += dragged window's width change → clamp → re-flow →
+  persist. Same width = moved by title bar → tear down. Any other M1 action, screen change, module stop or a
+  destroyed column window tears down (observer + timer gone). Idle: no timer; an AX observer costs nothing
+  until the app posts.
 - **Swap**: stack = standard windows on the focused window's screen with size within 3 pt of it;
   `Geometry.stackNeighbor(focused, others, .up/.down)` sorts by (minY, minX) and returns the previous/next
   one. Exchange origins (sizes are equal), slide both, then re-assert focus on the original window.

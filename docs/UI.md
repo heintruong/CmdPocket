@@ -179,7 +179,8 @@ the top of Chung, key `general.launchAtLogin`.
 
 - Section `win.moveMode.title`: radio `Picker` — `win.moveMode.keep` (default) / `win.moveMode.scale`.
   Footer `.secondary`: `win.moveMode.note`.
-- Footer line `win.reduceMotion.note` (slide is skipped when Reduce Motion is on).
+- Footer line `win.reduceMotion.note` (slide is skipped when Reduce Motion is on), then `win.column.note`
+  (how to re-split the portrait column, SPEC 4.5).
 - Row button `settings.editShortcuts` → switches to Phím tắt tab.
 
 ### 4.3 Chuyển cửa sổ (M2)
@@ -229,8 +230,9 @@ Same controls and states as the popover card (§2.2, §8), plus:
 │                                                      [Khôi phục mặc định]   │
 ```
 
-- Grouped by module in module order; every global action from SPEC is listed (M1: 17 actions — 4 halves,
-  maximize, center, 4 corners, restore, next/prev display, 2 cascades, 2 swaps; M4: 1). M5 has no shortcuts.
+- Grouped by module in module order; every global action from SPEC is listed (M1: 19 actions — 4 halves,
+  maximize, center, 4 corners, restore, next/prev display, 2 cascades, column wider/narrower (⌃⌥= / ⌃⌥-, SPEC 4.5),
+  2 swaps; M4: 1). M5 has no shortcuts.
   ⌘Tab/⌥Tab and Finder ⌘X/⌘V are inherent to their behaviour → read-only rows (no recorder).
 - Disabled module: header gets `sc.moduleOff`, labels `.secondary`, recorders **still editable** (so the
   user can free a combo without enabling the module).
@@ -457,6 +459,7 @@ Contrast / Reduce Transparency automatically by using system materials and colou
 | win.moveMode.scale | Co giãn theo tỉ lệ màn đích | Scale to the target display |
 | win.moveMode.note | Cửa sổ đang chia nửa, góc hoặc phóng to vẫn giữ bố cục đó. | Halves, corners and maximized windows keep their layout. |
 | win.reduceMotion.note | Hiệu ứng trượt tự tắt khi bật Giảm chuyển động. | The slide effect is off when Reduce Motion is on. |
+| win.column.note | Sau khi xếp chồng, kéo mép cột cửa sổ dọc (hoặc ⌃⌥= / ⌃⌥-) để chia lại chỗ; tỉ lệ được nhớ cho lần sau. | After cascading, drag the edge of the portrait column (or ⌃⌥= / ⌃⌥-) to re-split; the ratio is remembered. |
 | act.leftHalf / rightHalf | Nửa trái / Nửa phải | Left Half / Right Half |
 | act.topHalf / bottomHalf | Nửa trên / Nửa dưới | Top Half / Bottom Half |
 | act.maximize / center | Phóng to / Căn giữa | Maximize / Center |
@@ -465,6 +468,7 @@ Contrast / Reduce Transparency automatically by using system materials and colou
 | act.restore | Khôi phục khung cũ | Restore Previous Frame |
 | act.nextDisplay / prevDisplay | Sang màn hình kế / Sang màn hình trước | Next Display / Previous Display |
 | act.cascadeTL / cascadeBR | Xếp chồng từ trên trái / Xếp chồng từ dưới phải | Cascade from Top Left / Cascade from Bottom Right |
+| act.cascadeWider / cascadeNarrower | Cột dọc rộng hơn / Cột dọc hẹp hơn | Wider Portrait Column / Narrower Portrait Column |
 | act.swapUp / swapDown | Đổi chỗ với cửa sổ trên / Đổi chỗ với cửa sổ dưới | Swap with Window Above / Swap with Window Below |
 | act.capture | Chụp vùng màn hình | Capture Area |
 | act.switcher | Mở trình chuyển cửa sổ | Open Window Switcher |

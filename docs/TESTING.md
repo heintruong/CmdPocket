@@ -45,6 +45,8 @@ Hành vi chuẩn nằm ở `SPEC.md`, chữ hiển thị ở `UI.md`.
 - [ ] ⌃⌥[ / ⌃⌥] với 3–6 cửa sổ của nhiều app (Finder, Safari, Chrome, Electron, Terminal): cascade đúng thứ tự,
       cửa sổ sau lộ một dải; có cửa sổ dọc (vd. trình giả lập điện thoại) → dồn sát phải; nút trong popover chạy
       với app đang đứng trước khi mở popover.
+- [ ] Cột dọc (SPEC 4.5): sau ⌃⌥[ có trình giả lập điện thoại → ⌃⌥= / ⌃⌥- đổi bề rộng cột, phần chồng trượt theo;
+      kéo mép trái cột → thả chuột mới xếp lại; dời một cửa sổ chồng rồi kéo cột → không xếp lại.
 - [ ] ⌃⌥⇧↑ / ⌃⌥⇧↓ trong chồng: đổi chỗ đúng hàng xóm theo vị trí, cửa sổ đang focus giữ focus; không có hàng xóm → không làm gì.
 - [ ] Hiệu ứng trượt mượt (~0.2 s); bật **Giảm chuyển động** (Trợ năng › Màn hình) → đặt thẳng, không trượt.
 

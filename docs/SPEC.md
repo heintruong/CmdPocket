@@ -114,6 +114,29 @@ Nguyên tắc:
   (vì bấm vào cửa sổ là nó nhảy lên trước). Không có hàng xóm → không làm gì.
 - Cả hai cửa sổ trượt sang vị trí mới (4.3). Cửa sổ focus giữ focus.
 
+### 4.5 Chia lại cột dọc và chồng ngang
+Sau khi xếp chồng có cột cửa sổ dọc (4.2), người dùng chỉnh được bề rộng cột so với phần chồng ngang.
+- **Tỉ lệ cột** r = bề rộng cột / bề rộng vùng hiển thị, giới hạn **15 %–65 %** (cột không quá hẹp, phần chồng
+  còn ≥ 35 %). Chưa chỉnh lần nào → cửa sổ dọc giữ kích thước gốc như 4.2. Đã có r → cột rộng r × vùng hiển thị,
+  cao trọn vùng hiển thị; nhiều cửa sổ dọc thì chia đều bề rộng cột, đứng cạnh nhau (trước nhất sát mép phải).
+  Phần chồng ngang xếp chồng trong phần còn lại như 4.2. r được lưu lại và dùng cho các lần xếp chồng sau.
+- **Phím tắt:** ⌃⌥= cột rộng hơn, ⌃⌥- cột hẹp hơn; mỗi lần ±10 % bề rộng vùng hiển thị (tính từ bề rộng cột hiện
+  tại), chặn ở hai đầu. Cột đổi khung, phần chồng xếp lại bằng hiệu ứng trượt (4.3). Đổi được phím như mọi hành động.
+- **Kéo mép cột** (cách dùng chính): kéo mép trong của cửa sổ trong cột → trong lúc kéo CmdPocket không làm gì
+  (không giành cửa sổ với người dùng); thả chuột và ngừng ~0.18 s → độ lệch bề rộng cửa sổ vừa kéo cộng vào bề rộng
+  cột, ra r, phần chồng xếp lại theo r, r được lưu. Kéo quá mức tối thiểu → sau khi thả cột bật về 15 %.
+  Kéo mép ngoài (cột rời mép màn hình) → lấy bề rộng mới, cột dời lại sát mép.
+- **Bố cục còn "sống"** khi: là lần xếp chồng gần nhất có cột dọc, các cửa sổ chồng ngang còn đúng khung đã xếp
+  (sai lệch ≤ 3 pt) và cột còn trên cùng màn hình. Kiểm tra lười, chỉ khi có thao tác trên cột hoặc bấm phím.
+  Hết sống (người dùng dời cửa sổ chồng, đóng cửa sổ cột, kéo cột sang màn khác, chỉ dời cột bằng thanh tiêu đề,
+  đổi màn hình, hay bất kỳ phím chia/xếp/đổi chỗ nào khác) → thôi theo dõi, không làm gì; xếp chồng lại (⌃⌥[ / ⌃⌥])
+  để có bố cục sống mới.
+- **Không có cửa sổ dọc** (hoặc toàn cửa sổ dọc) hay bố cục đã hết sống → ⌃⌥= / ⌃⌥- **không làm gì**
+  (áp cho "cửa sổ trước vs phần còn lại" bị loại: đã có ⌃⌥←/→ và dễ gây bất ngờ).
+- Lần xếp chồng sau, cửa sổ còn nằm đúng chỗ lần trước đặt giữ vai trò cũ (cột rộng 65 % trông như cửa sổ ngang,
+  cửa sổ chồng bị ép hẹp trông như cửa sổ dọc — vẫn không đổi phe).
+- Chi phí: chỉ theo dõi cửa sổ trong cột, chỉ khi bố cục sống; nghỉ = 0 % CPU, không timer.
+
 ## 5. Module 2 — Chuyển cửa sổ (AltTab)
 
 - Giữ **⌘** (hoặc **⌥**) và bấm **Tab** → HUD giữa màn hình liệt kê **cửa sổ** (không phải app) theo thứ tự

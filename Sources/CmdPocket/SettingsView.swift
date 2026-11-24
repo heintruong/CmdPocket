@@ -173,6 +173,8 @@ private struct WindowsTab: View {
                     EditShortcutsButton()
                 } footer: {
                     HintLine(text: L("Hiệu ứng trượt tự tắt khi bật Giảm chuyển động.", "The slide effect is off when Reduce Motion is on."))
+                    HintLine(text: L("Sau khi xếp chồng, kéo mép cột cửa sổ dọc (hoặc ⌃⌥= / ⌃⌥-) để chia lại chỗ; tỉ lệ được nhớ cho lần sau.",
+                                     "After cascading, drag the edge of the portrait column (or ⌃⌥= / ⌃⌥-) to re-split; the ratio is remembered."))
                 }
             }
             .disabled(!on)

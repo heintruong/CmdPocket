@@ -18,8 +18,11 @@ final class KeepAwakeModule: Module {
 
     func stop() {
         setDisplayAwake(false)
-        lidOffNow()
+        lidOff(wait: false)
     }
+
+    /// App quit: same, but wait for the helper's reply (bounded) before the process goes away.
+    func quit() { lidOff(wait: true) }
     func handle(_ action: Action, event: CGEvent?) {}
 
     // MARK: display awake
@@ -90,7 +93,14 @@ final class KeepAwakeModule: Module {
             let stale = Self.sleepDisabled()
             DispatchQueue.main.async { [self] in
                 Log.write("awake.lid stale=\(stale)")
-                if stale && Self.signed && service.status == .enabled { send(false) } else { Settings.d.removeObject(forKey: Self.staleKey) }
+                if !stale {
+                    Settings.d.removeObject(forKey: Self.staleKey)
+                } else if Self.signed && service.status == .enabled {
+                    send(false)
+                } else {  // can't turn it off from here: keep the marker (next launch retries) and show the error row
+                    failed = true
+                    refreshLid()
+                }
             }
         }
     }
@@ -120,21 +130,24 @@ final class KeepAwakeModule: Module {
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { finish(false) }  // first call may launch the helper
     }
 
-    /// Quit / module off: turn lid mode off and wait for the reply, bounded. If the helper doesn't answer in time,
-    /// our exit closes the connection and the helper restores sleep on invalidation anyway.
-    private func lidOffNow() {
+    /// Quit / module off: turn lid mode off, then close the connection. Quit waits for the reply (bounded); if the
+    /// helper doesn't answer, the closed connection makes it restore sleep on invalidation anyway.
+    private func lidOff(wait: Bool) {
         call += 1
         busy = false
         guard model.lidClosed, let c = connection else { return dropConnection() }
-        let done = DispatchSemaphore(value: 0)
-        var ok = false
-        let proxy = c.remoteObjectProxyWithErrorHandler { _ in done.signal() } as? HelperProtocol
-        proxy?.set(on: false) { ok = $0; done.signal() }
-        _ = done.wait(timeout: .now() + 1)
-        if ok { Settings.d.removeObject(forKey: Self.staleKey) }
-        Log.write("awake.lid quitOff ok=\(ok)")
+        connection = nil   // ours alone now; its invalidation handler no longer touches the model
         model.lidClosed = false
-        dropConnection()
+        let done = DispatchSemaphore(value: 0)
+        let reply: (Bool) -> Void = { ok in   // XPC queue; UserDefaults is thread-safe
+            if ok { Settings.d.removeObject(forKey: Self.staleKey) }  // else the marker stays: next launch re-checks
+            Log.write("awake.lid off ok=\(ok) wait=\(wait)")
+            c.invalidate()
+            done.signal()
+        }
+        let proxy = c.remoteObjectProxyWithErrorHandler { _ in reply(false) } as? HelperProtocol
+        proxy?.set(on: false, reply: reply)
+        if wait { _ = done.wait(timeout: .now() + 1) } else { DispatchQueue.main.asyncAfter(deadline: .now() + 5) { c.invalidate() } }
     }
 
     private func connect() -> NSXPCConnection {

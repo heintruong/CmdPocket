@@ -56,15 +56,17 @@ if CommandLine.arguments.contains("--requirement") {  // diagnostics: what would
 
 var connections = 0
 var owners = Set<ObjectIdentifier>()  // sessions whose `set(on: true)` is in effect
+var restoreFailed = false             // the last owner left but sleep is still disabled: stay up, retry later
 
 func releaseIfOwned() {
-    if !owners.isEmpty, setSleepDisabled(false) { owners.removeAll() }
+    if !owners.isEmpty || restoreFailed, setSleepDisabled(false) { owners.removeAll() }
 }
 
 final class Session: NSObject, HelperProtocol {
     func set(on: Bool, reply: @escaping (Bool) -> Void) {
         DispatchQueue.main.async {
             let ok = setSleepDisabled(on)
+            if ok { restoreFailed = false }
             if on && ok { owners.insert(ObjectIdentifier(self)) } else if !on && ok { owners.removeAll() }
             NSLog("CmdPocketHelper: set(on: \(on)) ok=\(ok)")
             reply(ok)
@@ -87,9 +89,14 @@ final class Listener: NSObject, NSXPCListenerDelegate {
         // App quit or crashed → kernel closes the port → invalidation → turn it back off.
         c.invalidationHandler = {
             DispatchQueue.main.async {
-                if owners.remove(id) != nil, owners.isEmpty, !setSleepDisabled(false) { NSLog("CmdPocketHelper: could not restore sleep") }
+                if owners.remove(id) != nil || restoreFailed, owners.isEmpty {
+                    restoreFailed = !setSleepDisabled(false) && !setSleepDisabled(false)  // one retry
+                    if restoreFailed { NSLog("CmdPocketHelper: could not restore sleep; staying up to retry") }
+                }
                 connections -= 1
-                if connections == 0 { exit(0) }  // idle: launchd starts us again on the next connection
+                // Idle: launchd starts us again on the next connection. Not while sleep is still ours to restore
+                // (next connection's end or SIGTERM retries).
+                if connections == 0, !restoreFailed { exit(0) }
             }
         }
         DispatchQueue.main.async { connections += 1 }
@@ -109,4 +116,6 @@ let listener = NSXPCListener(machServiceName: Helper.machService)
 if let requirement { listener.setConnectionCodeSigningRequirement(requirement) }
 listener.delegate = delegate
 listener.resume()
+// Started for callers that were all refused → nothing will ever end us: don't idle as root.
+DispatchQueue.main.asyncAfter(deadline: .now() + 30) { if connections == 0, owners.isEmpty, !restoreFailed { exit(0) } }
 dispatchMain()

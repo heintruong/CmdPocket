@@ -73,6 +73,7 @@ final class ModuleRegistry {
     }
 
     func stopAll() {
+        if running.contains(.keepAwake) { keepAwake.quit() }
         for id in running { modules[id]!.stop() }
         running = []
     }

@@ -103,7 +103,7 @@ Idle wakeups: a bare `NSStatusItem` app gets 1 system-driven wakeup per 60 s on 
 | Core (no modules active: 5 stubs on, tap running) | 9fab1f1 | 93 ms (90) | 0.0 / 10 ms / 1 / 0.0 | 13.6 / 29.3 MB | 73.4 / 99.4 MB | 448 KB / 172 KB | — | PASS (RSS: see above) |
 | M1 Windows (+ core perf fixes) | 0cab96d | 93 ms (485) | 0.0 / 50 ms¹ / 1 / 0.0 | 13.5 / 29.0 MB | 71.1 / 96.9 MB | 500 KB / 196 KB | snap 2.09 / 6.37 (n=39); cascade ax_ms 4.51 / 16.94 (n=9, 3 windows); swap ax_ms 1.73 / 2.32 (n=6) | PASS |
 | M2 AltTab | de395f2 | 91 ms (461) | 0.0 / 0 ms / 1 / 0.0 | 15.0 / 30.6 MB (33.4 after popover + AltTab²) | 65.1 / 93.6 MB | 608 KB / 236 KB | HUD first_frame 5.64 / 19.45 (n=25, 26 windows); thumbs 515–600 ms for 26; focus_ms 3–20 (debug) | PASS |
-| M4 Screenshot | | | | | | | overlay: · copy 1x: · copy @2x: | |
+| M4 Screenshot | 61a78cf | 92 ms (504) | 0.0 / 0 ms / 0 / 0.0 after 5 captures³ | 15.0 / 30.9 MB (36.2 after popover + AltTab + screenshots, clipboard replaced³) | 65.2 / 94.0 MB | 732 KB / 292 KB | overlay_ms 40.6 / 47.7 (n=47; first after launch 65–67); copy_ms full screen 1x 38.1 / 44.2, @2x 99.0 / 105.2; 600×400 selection 1x 13.4 / 15.7, @2x 15.4 / 17.9 | PASS³ |
 | M3 Finder + M5 Keep awake | | | | | | | | |
 | Final (all 5 modules) | | | | | | | | |
 
@@ -151,3 +151,32 @@ Idle wakeups: a bare `NSStatusItem` app gets 1 system-driven wakeup per 60 s on 
 - M2 idle with `altTab.swipe` on (listen-only gesture tap alive): 0.0 % CPU, 0 idle wakeups in 60 s, energy 0.0 after
   5 sessions. The mouse was in use, the trackpad not touched, so this shows the tap costs nothing without touches;
   gesture callbacks while touching were not measured.
+- ³ M4 (release `.build/release/CmdPocket` from the shell, temp `CFFIXED_USER_HOME`, scratch driver posting ⌘⇧1,
+  mouse drags, tool keys, ⌘C/⌘S/Esc/Tab/Space to the overlay; the user's pasteboard saved and restored).
+  Display: 2320×1305 pt @2x (4640×2610 px), so "full screen" = 82 % of the SPEC's 2560×1440 @2x case; scaling the
+  measured times gives ≈ 45 ms (1x) / ≈ 120 ms (Retina) for that case. `overlay_ms` = key event → panel ordered front +
+  `display()` + `CATransaction.flush()`. `copy_ms` = ⌘C event → PNG on the pasteboard (the overlay is gone at ⌘C).
+  Retina copy time depends on content (75 ms on a calmer screen, 99 ms on a busy one; the PNG was 7.5 MB).
+- M4 export path, and why: ImageIO's PNG encoder took 128 ms for 4640×2610 (159 ms for 5120×2880, over budget) and keeps
+  ~2 MB of state resident after first use. Kit `PNG.encode` (zlib level 3, Sub filter, iCCP with the display profile,
+  row strips deflated in parallel and joined by sync flushes) does 4640×2610 in ~31 ms and 5120×2880 in ~40 ms in
+  isolation, ~10 % smaller files, byte-exact round trip (unit-tested). 1x on a 2x screen draws with `.low`
+  interpolation (exact 2:1 bilinear = 2×2 box average, 3 ms instead of 17 ms).
+- M4 memory, three findings on macOS 27 (each measured with `footprint` categories / `heap` / `malloc_history`):
+  1. Freed malloc blocks of MB size stay in phys_footprint (a 5.4 MB malloc+free left +5.4 MB; five different
+     sizes left +27 MB; `malloc_zone_pressure_relief` changed nothing). So the export bitmap, PNG output and zlib state
+     are anonymous VM (`VMBuffer`), returned by munmap at once.
+  2. `NSPasteboard.setData` with a Swift `Data` copies the PNG into such a malloc block (it stayed: +5 MB after one
+     Retina full-screen copy, +5.5 MB per capture with varying sizes before the fix). Passing the VM-backed `NSData`
+     through the ObjC method avoids the copy. While CmdPocket owns the clipboard the PNG itself stays in its footprint
+     (1x full screen ≈ 2 MB, Retina ≈ 5–7.5 MB) and goes away when anything else is copied.
+  3. `NSSound` costs +2.8 MB on first play (CoreAudio in-process); `AudioServicesPlaySystemSound` +1.5 MB.
+  Measured (release): fresh launch 14.6 MB → overlay open 20.1 MB (the 4640×2610 SCK image is an IOSurface and is not
+  charged to the process) → 27.7–28.3 MB after each of 5 Retina full-screen copies (flat, PNG on the clipboard) →
+  20.4 MB once the clipboard is replaced; 1x: 22.4–23.1 → 20.8 MB. Persistent first-use growth ≈ 6 MB alone, ≈ 3.5 MB
+  on top of popover + AltTab (frameworks shared): CoreText/AppKit text, ColorSync transform tables (272 KB inverted-TRC
+  blocks per colour-space pair, 36→54 blocks), AudioToolbox, CA/overlay panel state. Worst case seen: popover + 2 AltTab
+  sessions + annotate + 2 full-screen copies = 38.1 MB (1x) / 43.5 MB (Retina, 7.5 MB PNG still on the clipboard);
+  35.7 / 36.2 MB after the clipboard changed. Idle after captures: 0.0 % CPU, 0 idle wakeups and 0 ms CPU time in 60 s.
+- M4 perf.sh idle window above was not hands-off (user typing, 2 wakeups); the hands-off 60 s window after 5 captures
+  (Retina and 1x) had 0 wakeups.

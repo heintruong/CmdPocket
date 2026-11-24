@@ -10,10 +10,11 @@ private let ctrlOpt = Hotkey.control | Hotkey.option
     #expect(d[.cornerTL] == "⌃⌥U" && d[.cornerTR] == "⌃⌥I" && d[.cornerBL] == "⌃⌥J" && d[.cornerBR] == "⌃⌥K")
     #expect(d[.nextDisplay] == "⌥⌘→" && d[.prevDisplay] == "⌥⌘←")
     #expect(d[.cascadeForward] == "⌃⌥[" && d[.cascadeBackward] == "⌃⌥]")
+    #expect(d[.cascadeWider] == "⌃⌥=" && d[.cascadeNarrower] == "⌃⌥-")
     #expect(d[.swapUp] == "⌃⌥⇧↑" && d[.swapDown] == "⌃⌥⇧↓")
     #expect(d[.altTabCmd] == "⌘Tab" && d[.altTabOpt] == "⌥Tab")
     #expect(d[.finderCut] == "⌘X" && d[.finderPaste] == "⌘V" && d[.screenshot] == "⇧⌘1")
-    #expect(Action.allCases.filter { $0.module == .windows }.count == 17)
+    #expect(Action.allCases.filter { $0.module == .windows }.count == 19)
     #expect(HotkeyTable.conflicts(HotkeyTable.bindings(overrides: [:])).isEmpty)
 }
 
@@ -56,7 +57,7 @@ private let ctrlOpt = Hotkey.control | Hotkey.option
     let t = HotkeyTable.build(enabled: [.screenshot], bindings: b, replaceCmdTab: true)
     #expect(t == [Action.screenshot.defaultHotkey.tableKey: .screenshot])
     #expect(HotkeyTable.build(enabled: [.keepAwake], bindings: b, replaceCmdTab: true).isEmpty)
-    #expect(HotkeyTable.build(enabled: Set(ModuleID.allCases), bindings: b, replaceCmdTab: true).count == 17 + 4 + 2 + 1)
+    #expect(HotkeyTable.build(enabled: Set(ModuleID.allCases), bindings: b, replaceCmdTab: true).count == 19 + 4 + 2 + 1)
 }
 
 @Test func altTabTriggersAndShiftVariant() {

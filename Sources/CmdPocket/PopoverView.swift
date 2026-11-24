@@ -57,6 +57,8 @@ extension Action {
         case .prevDisplay: return L("Sang màn hình trước", "Previous Display")
         case .cascadeForward: return L("Xếp chồng từ trên trái", "Cascade from Top Left")
         case .cascadeBackward: return L("Xếp chồng từ dưới phải", "Cascade from Bottom Right")
+        case .cascadeWider: return L("Cột dọc rộng hơn", "Wider Portrait Column")
+        case .cascadeNarrower: return L("Cột dọc hẹp hơn", "Narrower Portrait Column")
         case .swapUp: return L("Đổi chỗ với cửa sổ trên", "Swap with Window Above")
         case .swapDown: return L("Đổi chỗ với cửa sổ dưới", "Swap with Window Below")
         case .altTabCmd, .altTabOpt: return L("Mở trình chuyển cửa sổ", "Open Window Switcher")

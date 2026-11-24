@@ -10,9 +10,11 @@ final class WindowsModule: Module {
     // AX.queue only.
     private var visibles: [CGRect] = []                 // NSScreen visible frames in AX coords
     private var originals = RestoreStore<UInt>()
-    private var settling: [UInt: Int] = [:]             // window → latest snap; entries live ≤ 75 ms
+    var settling: [UInt: Int] = [:]                     // window → latest snap; entries live ≤ 75 ms
     private var seq = 0
-    private let slide = Slide()
+    let slide = Slide()
+    var live: Live?                                     // SPEC 4.5 live column layout (Column.swift)
+    var lastLaid: [UInt: (frame: CGRect, column: Bool)] = [:]   // last live layout: where each window went, its role
 
     #if DEBUG
     /// Test hook: target only this pid's windows (never the user's) and use it as the frontmost app.
@@ -34,6 +36,7 @@ final class WindowsModule: Module {
         if let o = screenObserver { NotificationCenter.default.removeObserver(o) }
         screenObserver = nil
         AX.queue.async { [self] in
+            endLive("stop")
             slide.cancelAll()
             originals.removeAll()
             settling.removeAll()
@@ -45,11 +48,15 @@ final class WindowsModule: Module {
         let screens = NSScreen.screens
         let primaryH = screens.first { $0.frame.origin == .zero }?.frame.height ?? screens.first?.frame.height ?? 0
         let v = screens.map { Geometry.flip($0.visibleFrame, primaryHeight: primaryH) }
-        AX.queue.async { [self] in visibles = v }
+        AX.queue.async { [self] in
+            if v != visibles { endLive("screens") }
+            visibles = v
+        }
     }
 
     func handle(_ action: Action, event: CGEvent?) {
         let t0 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+        if action != .cascadeWider && action != .cascadeNarrower { endLive(action.rawValue) }
         switch action {
         case .snapLeft: snap(action, .left, t0, event)
         case .snapRight: snap(action, .right, t0, event)
@@ -62,6 +69,7 @@ final class WindowsModule: Module {
         case .cornerBR: snap(action, .bottomRight, t0, event)
         case .center, .restore, .nextDisplay, .prevDisplay: snap(action, nil, t0, event)
         case .cascadeForward, .cascadeBackward: cascade(backward: action == .cascadeBackward, t0)
+        case .cascadeWider, .cascadeNarrower: stepColumn(wider: action == .cascadeWider)
         case .swapUp, .swapDown: swap(up: action == .swapUp, t0)
         default: break
         }
@@ -121,14 +129,26 @@ final class WindowsModule: Module {
         guard let front = all.first else { return }
         let screen = Geometry.displayIndex(of: front.frame, in: visibles)
         let wins = all.filter { Geometry.displayIndex(of: $0.frame, in: visibles) == screen }
-        let targets = Geometry.cascade(wins.map(\.frame), in: visibles[screen], backward: backward)
-        for (i, x) in wins.enumerated() {
-            let k = key(x.w)
-            originals.record(k, current: x.frame)
-            settling[k] = nil
-            slide.run(x.w, key: k, pid: x.pid, from: x.frame, to: targets[i])
+        let keys = wins.map { key($0.w) }
+        // A window still where the last layout put it keeps its role (a wide column window looks landscape,
+        // a squeezed cluster window looks portrait); others go by their shape.
+        let portrait = wins.indices.map { i in
+            lastLaid[keys[i]].flatMap { $0.frame.isClose(to: wins[i].frame, tolerance: 3) ? $0.column : nil }
+                ?? Geometry.isPortrait(wins[i].frame)
         }
-        Log.write("cascade n=\(wins.count) backward=\(backward) ax_ms=\(ms(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- t0))")
+        let ratio = Settings.d.object(forKey: "windows.cascadeRatio") as? Double
+        let targets = Geometry.cascade(wins.map(\.frame), in: visibles[screen], backward: backward, ratio: ratio, portrait: portrait)
+        for (i, x) in wins.enumerated() {
+            originals.record(keys[i], current: x.frame)
+            settling[keys[i]] = nil
+            slide.run(x.w, key: keys[i], pid: x.pid, from: x.frame, to: targets[i])
+        }
+        Log.write("cascade n=\(wins.count) backward=\(backward) r=\(ratio.map { String(format: "%.2f", $0) } ?? "natural") ax_ms=\(ms(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- t0))")
+        lastLaid = [:]
+        if portrait.contains(true) && portrait.contains(false) {
+            goLive(Live(wins: wins.indices.map { Live.Win(w: wins[$0].w, pid: wins[$0].pid, key: keys[$0]) },
+                        portrait: portrait, v: visibles[screen], backward: backward, ratio: ratio), targets)
+        }
     }
 
     // MARK: 4.4 swap within the stack
@@ -161,7 +181,7 @@ final class WindowsModule: Module {
     }
 
     /// Restore/animation key: CGWindowID, or the element hash (high bit set) if the SPI is unavailable.
-    private func key(_ w: AXUIElement) -> UInt { AX.windowID(w).map { UInt($0) } ?? (CFHash(w) | 1 << 63) }
+    func key(_ w: AXUIElement) -> UInt { AX.windowID(w).map { UInt($0) } ?? (CFHash(w) | 1 << 63) }
 
     private struct CGWin { let id: CGWindowID; let pid: pid_t; let bounds: CGRect }
 
@@ -185,5 +205,5 @@ final class WindowsModule: Module {
         return cache[e.pid]![e.id]
     }
 
-    private func ms(_ ns: UInt64) -> String { String(format: "%.2f", Double(ns) / 1e6) }
+    func ms(_ ns: UInt64) -> String { String(format: "%.2f", Double(ns) / 1e6) }
 }

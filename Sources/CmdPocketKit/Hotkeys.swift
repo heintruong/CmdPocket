@@ -81,7 +81,7 @@ public struct Hotkey: Hashable, Sendable {
 public enum Action: String, CaseIterable, Sendable {
     case snapLeft, snapRight, snapTop, snapBottom, maximize, center
     case cornerTL, cornerTR, cornerBL, cornerBR, restore, nextDisplay, prevDisplay
-    case cascadeForward, cascadeBackward, swapUp, swapDown
+    case cascadeForward, cascadeBackward, cascadeWider, cascadeNarrower, swapUp, swapDown
     case altTabCmd, altTabOpt
     case finderCut, finderPaste
     case screenshot
@@ -126,6 +126,8 @@ public enum Action: String, CaseIterable, Sendable {
         case .prevDisplay: return Hotkey(0x7B, Hotkey.option | Hotkey.command)
         case .cascadeForward: return Hotkey(0x21, co)
         case .cascadeBackward: return Hotkey(0x1E, co)
+        case .cascadeWider: return Hotkey(0x18, co)
+        case .cascadeNarrower: return Hotkey(0x1B, co)
         case .swapUp: return Hotkey(0x7E, co | Hotkey.shift)
         case .swapDown: return Hotkey(0x7D, co | Hotkey.shift)
         case .altTabCmd: return Hotkey(0x30, Hotkey.command)

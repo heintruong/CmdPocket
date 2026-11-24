@@ -8,17 +8,19 @@ final class ScreenshotModule: Module {
     let id = ModuleID.screenshot
 
     private var overlay: Overlay?
-    private var capturing = false
+    private var pending: DispatchWorkItem?   // a capture is in flight (its timeout); nil = none
 
     func start() {}
 
     func stop() {
+        pending?.cancel()   // a capture still in flight is dropped when it lands
+        pending = nil
         overlay?.close()
         overlay = nil
     }
 
     func handle(_ action: Action, event: CGEvent?) {
-        guard overlay == nil, !capturing else { return }
+        guard overlay == nil, pending == nil else { return }
         guard CGPreflightScreenCaptureAccess() else { return MenuBar.shared.show() }   // permission card = the guide (UI §7)
         let mouse = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }) ?? NSScreen.main else { return }
@@ -32,7 +34,7 @@ final class ScreenshotModule: Module {
 
     /// Tab in the overlay: fresh capture of the next display; selection and annotations are dropped (UI §6).
     func nextDisplay() {
-        guard let current = overlay?.screen, !capturing, NSScreen.screens.count > 1 else { return }
+        guard let current = overlay?.screen, pending == nil, NSScreen.screens.count > 1 else { return }
         let all = NSScreen.screens
         let i = all.firstIndex { $0.frame == current.frame } ?? -1
         capture(all[(i + 1) % all.count], t0: clock_gettime_nsec_np(CLOCK_UPTIME_RAW))
@@ -40,10 +42,18 @@ final class ScreenshotModule: Module {
 
     /// `t0` = triggering event time (ns, CLOCK_UPTIME_RAW) for `shot overlay_ms`.
     private func capture(_ screen: NSScreen, t0: UInt64) {
-        capturing = true
+        // ScreenCaptureKit may never call back: without this one-shot, `pending` would block every later capture.
+        let timeout = DispatchWorkItem { [weak self] in
+            self?.pending = nil
+            Log.write("shot capture_timeout")
+        }
+        pending = timeout
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: timeout)
         Self.grab(screen) { [self] img in
             DispatchQueue.main.async { [self] in
-                capturing = false
+                guard pending === timeout else { return }   // module turned off, or timed out
+                timeout.cancel()
+                pending = nil
                 guard let img else {
                     Log.write("shot capture_failed")
                     return Toast.show(symbol: "exclamationmark.triangle.fill", L("Không chụp được màn hình", "Couldn't capture the screen"))

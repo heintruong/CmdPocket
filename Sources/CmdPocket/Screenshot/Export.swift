@@ -51,11 +51,14 @@ enum Export {
     static func render(_ j: Job) -> NSData? {
         let out = Capture.outputSize(j.selection, scale: j.scale, retina: j.retina)
         let w = Int(out.width), h = Int(out.height), bpr = w * 4
-        let cs = j.image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!
-        guard let crop = j.image.cropping(to: Capture.pixelRect(j.selection, scale: j.scale)), let pixels = VMBuffer(bpr * h),
-              let ctx = CGContext(data: pixels.ptr, width: w, height: h, bitsPerComponent: 8, bytesPerRow: bpr, space: cs,
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
-        else { return nil }
+        let srgb = CGColorSpace(name: CGColorSpace.sRGB)!
+        guard let crop = j.image.cropping(to: Capture.pixelRect(j.selection, scale: j.scale)), let pixels = VMBuffer(bpr * h) else { return nil }
+        func context(_ cs: CGColorSpace) -> CGContext? {
+            CGContext(data: pixels.ptr, width: w, height: h, bitsPerComponent: 8, bytesPerRow: bpr, space: cs,
+                      bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+        }
+        // A capture space a bitmap context can't use (e.g. not RGB) → sRGB; the draw converts.
+        guard let ctx = context(j.image.colorSpace ?? srgb) ?? context(srgb), let cs = ctx.colorSpace else { return nil }
         // 1x on a 2x screen: bilinear at exactly 2:1 is a 2×2 box average (3 ms vs 17 ms for .high on a full screen).
         ctx.interpolationQuality = !j.retina && j.scale == 2 ? .low : .high
         ctx.draw(crop, in: CGRect(origin: .zero, size: out))

@@ -45,3 +45,20 @@ private let big = CGSize(width: 1856, height: 980)   // 80 % × 70 % of a 2320×
     #expect(r == CGRect(x: 41, y: 6, width: 118, height: 118))
     #expect(SwitcherGrid.aspectFit(.zero, in: CGRect(x: 0, y: 0, width: 10, height: 10)) == CGRect(x: 0, y: 0, width: 10, height: 10))
 }
+
+// Two displays side by side (CG coords): 2320×1305 primary, 1512×982 to its right, top-aligned at y=170.
+private let screens = [CGRect(x: 0, y: 0, width: 2320, height: 1305), CGRect(x: 2320, y: 170, width: 1512, height: 982)]
+
+@Test func currentDisplayFollowsFrontWindowThenMouse() {
+    #expect(SwitcherDisplay.current(front: CGRect(x: 2400, y: 300, width: 800, height: 500), mouse: .zero, screens: screens) == 1)
+    #expect(SwitcherDisplay.current(front: nil, mouse: CGPoint(x: 3000, y: 600), screens: screens) == 1)
+    #expect(SwitcherDisplay.current(front: nil, mouse: CGPoint(x: 10, y: 10), screens: screens) == 0)
+    #expect(SwitcherDisplay.current(front: nil, mouse: CGPoint(x: 5000, y: 600), screens: screens) == 1)   // off every screen → nearest
+}
+
+@Test func windowBelongsToDisplayHoldingItsCentre() {
+    #expect(SwitcherDisplay.isOn(CGRect(x: 2000, y: 100, width: 800, height: 400), display: 1, screens: screens))    // centre x 2400
+    #expect(!SwitcherDisplay.isOn(CGRect(x: 1800, y: 100, width: 800, height: 400), display: 1, screens: screens))   // centre x 2200
+    #expect(SwitcherDisplay.isOn(CGRect(x: 4000, y: 2000, width: 300, height: 300), display: 1, screens: screens))   // last frame off-screen → nearest
+    #expect(SwitcherDisplay.isOn(CGRect(x: 100, y: 100, width: 300, height: 300), display: 0, screens: screens))
+}

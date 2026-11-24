@@ -362,7 +362,8 @@ A new toast replaces text and restarts the 1.5 s.
 | When | Symbol | Key |
 |---|---|---|
 | Finder ⌘X marked N items | `scissors` | `toast.cut` |
-| Finder ⌘V moved N items | `folder` | `toast.moved` |
+| Finder ⌘V moved N items (shown once the items have left their folder, not on the key press) | `folder` | `toast.moved` |
+| Finder ⌘V moved only k of N items (rest still at the source, still cut) | `folder` | `toast.movedPartial` |
 | Finder move failed for N items | `exclamationmark.triangle.fill` | `toast.moveFailed` |
 | Screenshot save failed (still copied) | `exclamationmark.triangle.fill` | `toast.saveFailed` |
 | Screenshot capture failed | `exclamationmark.triangle.fill` | `toast.captureFailed` |
@@ -526,6 +527,7 @@ Contrast / Reduce Transparency automatically by using system materials and colou
 | common.retry | Thử lại | Try Again |
 | toast.cut | Đã cắt %d mục | Cut %d items |
 | toast.moved | Đã chuyển %d mục | Moved %d items |
+| toast.movedPartial | Đã chuyển %d/%d mục | Moved %d of %d items |
 | toast.moveFailed | Không chuyển được %d mục | Couldn't move %d items |
 | toast.saveFailed | Không lưu được ảnh — đã chép vào clipboard | Couldn't save the image — copied to clipboard |
 | toast.captureFailed | Không chụp được màn hình | Couldn't capture the screen |

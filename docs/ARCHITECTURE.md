@@ -309,7 +309,7 @@ Popover hint: set macOS 3-finger gestures to 4 fingers.
 
 ### M3 Finder cut/paste (`FinderModule`, `AX.queue`)
 
-No observers of its own; uses `TapState.finderFrontmost`. The tap swallows ⌘X/⌘V only when Finder
+No observers while idle (only kqueue sources while a paste is unconfirmed); uses `TapState.finderFrontmost`. The tap swallows ⌘X/⌘V only when Finder
 is frontmost and hands `handle` a copy of the event. Off-callback:
 
 1. Text check: Finder app element → `kAXFocusedUIElementAttribute` → role ∈ {AXTextField, AXTextArea,
@@ -320,9 +320,14 @@ is frontmost and hands `handle` a copy of the event. Off-callback:
    pasteboard notification on macOS). On change: `count` = file URLs on the pasteboard
    (`readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])`); count > 0 →
    `cut = CutState(changeCount, count)` + toast "Đã cắt N mục". No change by 240 ms → nothing selected, no state.
-3. ⌘V: `cut != nil && changeCount == cut.changeCount` → post marked ⌥⌘V (Finder "Move Item Here"),
-   toast "Đã chuyển N mục", `cut = nil`; else re-post plain ⌘V. Copying anything else bumps
-   `changeCount`, so the cut state invalidates itself — no observation.
+3. ⌘V: `cut != nil && changeCount == cut.changeCount` → post marked ⌥⌘V (Finder "Move Item Here")
+   and confirm asynchronously (Finder may show its collision dialog; Dừng moves nothing): a
+   `DispatchSource.makeFileSystemObjectSource` (`.write/.delete/.rename`, `O_EVTONLY`) per distinct source
+   folder re-checks the cut's source paths on each event, plus one 5-min one-shot timeout. All gone →
+   toast "Đã chuyển N mục", `cut = nil`. Timeout with some gone → "Đã chuyển k/N mục", pasteboard + cut
+   narrowed to what's left. None gone → silent, cut kept. A newer ⌘V settles the old watch first.
+   Else (no valid cut) re-post plain ⌘V. Copying anything else bumps `changeCount`, so the cut state
+   invalidates itself — no observation.
 
 No AppleScript, no Automation permission. Known edge: a key typed within ~5 ms after ⌘X/⌘V can land
 before the re-posted event (accepted).

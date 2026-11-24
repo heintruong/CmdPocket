@@ -104,7 +104,7 @@ Idle wakeups: a bare `NSStatusItem` app gets 1 system-driven wakeup per 60 s on 
 | M1 Windows (+ core perf fixes) | 0cab96d | 93 ms (485) | 0.0 / 50 ms¹ / 1 / 0.0 | 13.5 / 29.0 MB | 71.1 / 96.9 MB | 500 KB / 196 KB | snap 2.09 / 6.37 (n=39); cascade ax_ms 4.51 / 16.94 (n=9, 3 windows); swap ax_ms 1.73 / 2.32 (n=6) | PASS |
 | M2 AltTab | de395f2 | 91 ms (461) | 0.0 / 0 ms / 1 / 0.0 | 15.0 / 30.6 MB (33.4 after popover + AltTab²) | 65.1 / 93.6 MB | 608 KB / 236 KB | HUD first_frame 5.64 / 19.45 (n=25, 26 windows); thumbs 515–600 ms for 26; focus_ms 3–20 (debug) | PASS |
 | M4 Screenshot | 61a78cf | 92 ms (504) | 0.0 / 0 ms / 0 / 0.0 after 5 captures³ | 15.0 / 30.9 MB (36.2 after popover + AltTab + screenshots, clipboard replaced³) | 65.2 / 94.0 MB | 732 KB / 292 KB | overlay_ms 40.6 / 47.7 (n=47; first after launch 65–67); copy_ms full screen 1x 38.1 / 44.2, @2x 99.0 / 105.2; 600×400 selection 1x 13.4 / 15.7, @2x 15.4 / 17.9 | PASS³ |
-| M3 Finder + M5 Keep awake | | | | | | | | |
+| M3 Finder (M5 Keep awake already merged) | ffd5fcc | 99 ms (457) | 0.0 / 0 ms / 0 / 0.0⁴ | 14.8 MB / — | 69.4 MB / — | 952 KB / 372 KB | finder cut_ms 15.8 / 44.5 (n=9); paste_ms 0.50 / 3.74 (n=8); tap → AX.queue lag_ms 0.06–0.12 | PASS⁴ |
 | Final (all 5 modules) | | | | | | | | |
 
 ## Notes
@@ -180,3 +180,13 @@ Idle wakeups: a bare `NSStatusItem` app gets 1 system-driven wakeup per 60 s on 
   35.7 / 36.2 MB after the clipboard changed. Idle after captures: 0.0 % CPU, 0 idle wakeups and 0 ms CPU time in 60 s.
 - M4 perf.sh idle window above was not hands-off (user typing, 2 wakeups); the hands-off 60 s window after 5 captures
   (Retina and 1x) had 0 wakeups.
+- ⁴ M3 (debug `.build/debug/CmdPocket` from the shell, only the Finder module on, temp `CFFIXED_USER_HOME`; scratch
+  driver posting ⌘A/⌘X/⌘V/Return/Esc only while Finder was frontmost with a scratch folder window, 3 files).
+  `cut_ms` = ⌘X event → Finder's ⌘C landed on the pasteboard and the cut was recorded (toast queued to main); it is
+  Finder's copy time plus ≤ 10 ms poll granularity (first after launch 44.5 ms, then 13.9–25.9). `paste_ms` = ⌘V event →
+  ⌥⌘V posted; Finder's move followed (files present in the target at the next 1 s check). Tap callback unchanged
+  (EventTap.swift untouched: the Finder gate is the existing `finderFrontmost` Bool in the copied state). Idle after
+  actions (debug): 0 ms CPU time in 30 s, top 0.0 %. perf.sh idle window above flagged user input (user typing)
+  but still read 0 wakeups, 0 ms. Footprint with the popover not re-measured (M3 adds no UI beyond one hint line).
+  HyperMac (also hooking ⌘X/⌘V in Finder) was running: no doubled toasts, moves or copies seen — our later
+  head-inserted tap swallowed ⌘X/⌘V first; HyperMac only sees our posted ⌘C / ⌥⌘V / re-posted keys.

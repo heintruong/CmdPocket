@@ -1,0 +1,175 @@
+# CmdPocket — Đặc tả hành vi (v1)
+
+> Tài liệu này chỉ mô tả **hành vi** mong muốn (người dùng thấy gì, bấm gì, giới hạn gì).
+> Không chứa và không được dựa trên mã nguồn của bất kỳ sản phẩm nào khác.
+> Ngày chốt: 2026-11-24. Chủ sản phẩm: heintruong.
+
+## 0. Quy tắc clean-room (bắt buộc)
+
+- **Không đọc, không mở, không tìm kiếm** mã nguồn của HyperMac (`~/Developer/HyperMac` hay repo GitHub
+  `mrgoose000000-gif/HyperMac`, `heintruong/HyperMac`), Flameshot, AltTab (lwouis), Shottr hay app
+  tương tự. Chỉ dùng tài liệu chính thức của Apple (developer.apple.com, header SDK) và kiến thức chung.
+- Không dùng tên, icon, hình ảnh, chuỗi giao diện, bundle ID của sản phẩm khác.
+- Không đóng gói binary bên thứ ba (vd. công cụ `smc`). Chỉ dùng framework hệ thống.
+- Chưa chọn license: không thêm file LICENSE, không thêm dependency ngoài (SwiftPM package bên thứ ba)
+  trừ khi chủ sản phẩm đồng ý.
+
+## 1. Sản phẩm
+
+- **Tên:** CmdPocket. **Bundle ID:** `com.heintruong.cmdpocket`.
+- App menu bar thuần native cho **macOS 14+, Apple Silicon**. Ẩn Dock (`LSUIElement`).
+- Swift (SwiftPM, build được chỉ với Command Line Tools — máy không có Xcode), AppKit + SwiftUI.
+- Giao diện **tiếng Việt** là chính, có bản tiếng Anh theo ngôn ngữ hệ thống.
+- **5 module**, mỗi module bật/tắt độc lập trong cài đặt:
+  1. Cửa sổ (chia, xếp chồng, đổi chỗ trong chồng)
+  2. Chuyển cửa sổ (AltTab) + vuốt 3 ngón
+  3. Cắt/dán file trong Finder
+  4. Chụp màn hình có chú thích
+  5. Giữ máy thức (chống sleep màn + gập máy vẫn chạy)
+- **Ngoài phạm vi v1:** clipboard history, pin, độ sáng/độ phân giải/màn ảo, nhiệt độ/quạt/CPU,
+  tốc độ ổ đĩa, ẩn icon menu bar, dọn rác/gỡ app, tự cập nhật.
+
+## 2. Hiệu năng — tiêu chí số 1
+
+Mọi quyết định kiến trúc/UI phải chứng minh được không vi phạm các ngưỡng sau (đo bằng script/Instruments,
+ghi kết quả vào `docs/PERF.md` mỗi khi thêm module):
+
+| Chỉ số | Ngưỡng |
+|---|---|
+| CPU khi nghỉ (không thao tác, popover đóng) | **0.0%**, không timer, không polling |
+| Energy Impact khi nghỉ (Activity Monitor) | 0 |
+| RAM (RSS) khi nghỉ, đủ 5 module bật | < 40 MB |
+| Khởi động → sẵn sàng nhận phím tắt | < 200 ms |
+| Phím tắt chia cửa sổ → cửa sổ đổi khung (không hiệu ứng) | < 16 ms / cửa sổ |
+| ⌘Tab → HUD hiện khung đầu tiên | < 50 ms (thumbnail tải sau, không chặn) |
+| Phím chụp màn hình → overlay hiện | < 100 ms |
+| ⌘C trong overlay chụp → ảnh nằm trong clipboard | < 150 ms với vùng 2560×1440 @2x |
+| Kích thước .app | < 8 MB |
+
+Nguyên tắc:
+- Module tắt = **không tốn gì** (không observer, không event tap, không cấp phát).
+- **Một** event tap bàn phím duy nhất cho toàn app; callback chỉ tra bảng phím tắt O(1) và trả về ngay,
+  không làm việc nặng/IPC trong callback. Event tap gesture trackpad là tap riêng, chỉ tồn tại khi bật vuốt.
+- Không chạy tiến trình con (`Process`, shell) trong đường nóng. Gọi thẳng API hệ thống.
+- Lệnh Accessibility tới app khác luôn có messaging timeout ngắn (≤ 100 ms) để app treo không kéo theo CmdPocket.
+- Popover/HUD/overlay chỉ dựng view khi hiển thị; đóng là giải phóng ảnh lớn.
+
+## 3. Khung chung
+
+- **Menu bar item** mở popover: các thẻ theo module (chỉ hiện module đang bật), công tắc nhanh, nút hành
+  động, lối vào Cài đặt và Thoát. Popover mở tức thì (không animation), nền vibrancy/glass của hệ thống.
+- **Quyền:** Accessibility (bắt buộc cho phím tắt, cửa sổ, Finder), Screen Recording (chụp màn hình,
+  thumbnail AltTab). Có thẻ hiện trạng thái từng quyền + nút mở đúng trang System Settings.
+- **Phím tắt:** mọi hành động đều đổi được phím; phát hiện trùng phím giữa các hành động; nút khôi phục mặc định;
+  phím tắt của module đang tắt thì đi thẳng tới hệ thống như không có app.
+- **Chữ ký:** build ký bằng một identity self-signed cố định (`CmdPocket Self-Signed`) để macOS giữ quyền
+  Accessibility qua các lần build. Tạo identity là việc của chủ máy (cần mật khẩu keychain) — cung cấp script
+  và hướng dẫn; khi chưa có identity thì build ad-hoc kèm cảnh báo.
+- `build.sh`: build release, đóng gói `.app` + `.zip`, cài đè `/Applications/CmdPocket.app`, thoát êm bản cũ
+  (để chạy cleanup) rồi mở lại.
+- Log chẩn đoán ra file trong `~/Library/Logs/CmdPocket/`, có thể tắt.
+
+## 4. Module 1 — Cửa sổ
+
+### 4.1 Chia cửa sổ (cửa sổ đang focus)
+| Hành động | Phím mặc định |
+|---|---|
+| Nửa trái / phải / trên / dưới | ⌃⌥← / ⌃⌥→ / ⌃⌥↑ / ⌃⌥↓ |
+| Phóng to (vùng hiển thị) | ⌃⌥↩ |
+| Căn giữa (giữ kích thước) | ⌃⌥C |
+| 4 góc (1/4 màn) | ⌃⌥U (trên trái), ⌃⌥I (trên phải), ⌃⌥J (dưới trái), ⌃⌥K (dưới phải) |
+| Khôi phục khung trước khi chia | ⌃⌥⌫ |
+| Sang màn hình kế / trước | ⌥⌘→ / ⌥⌘← |
+
+- Vùng hiển thị = khung màn hình trừ menu bar và Dock.
+- Ghi nhớ khung gốc của cửa sổ trước lần chia đầu tiên; "Khôi phục" trả về khung đó (nếu khung gốc nằm ngoài
+  mọi màn hình hiện tại thì đưa vào màn gần nhất).
+- Sang màn hình khác: tuỳ chọn **giữ nguyên kích thước** (mặc định) hoặc **co giãn theo tỉ lệ** màn đích;
+  cửa sổ đang phóng to/nửa/góc thì giữ đúng bố cục đó trên màn đích.
+- Một số app không nhận khung ngay lần đầu: đặt lại một lần sau ~30 ms và kiểm tra sau ~75 ms, lệch > 2 pt thì đặt lại.
+
+### 4.2 Xếp chồng (cascade)
+- ⌃⌥[ : cửa sổ trước nhất ở góc trên trái, các cửa sổ sau lệch dần xuống dưới phải.
+  ⌃⌥] : ngược lại (trước nhất ở góc dưới phải). Có 2 nút tương ứng trong popover.
+- Áp dụng cho mọi cửa sổ chuẩn, đang hiện, không thu nhỏ, trên **màn hình chứa cửa sổ trước nhất**,
+  theo thứ tự trước → sau.
+- **Cửa sổ ngang:** cùng kích thước = 90% chiều rộng và 90% chiều cao vùng hiển thị; 10% còn lại chia đều cho
+  các bước lệch để cửa sổ phía sau luôn lộ một dải. 1 cửa sổ = chiếm trọn vùng hiển thị.
+- **Cửa sổ dọc** (cao > rộng × 1.15, vd. Android emulator, điện thoại giả lập): **giữ nguyên kích thước**, dời sát
+  mép phải, căn trên; nhiều cái thì xếp cạnh nhau từ phải sang trái. Cửa sổ ngang cascade trong phần còn lại.
+  Nếu toàn bộ là cửa sổ dọc → cascade bình thường.
+- Sau khi xếp, "Khôi phục" (⌃⌥⌫) vẫn đưa từng cửa sổ về khung trước khi xếp.
+
+### 4.3 Hiệu ứng trượt
+- Khi xếp chồng và đổi chỗ: đặt **kích thước cuối 1 lần**, rồi **chỉ trượt vị trí** từ chỗ cũ tới chỗ mới
+  trong ~0.2 s, ease-out (cubic), ~60 khung/giây. Lý do: đổi kích thước bắt app vẽ lại; dời vị trí thì gần như miễn phí.
+- Bỏ hiệu ứng khi quãng đường < 8 pt hoặc hệ thống bật **Giảm chuyển động**.
+- Thao tác mới trên cùng cửa sổ trong lúc đang trượt → huỷ hiệu ứng cũ ngay. App không phản hồi → đặt thẳng khung cuối.
+- Chia cửa sổ thường (4.1) không có hiệu ứng (giữ tức thì).
+
+### 4.4 Đổi chỗ trong chồng
+- ⌃⌥⇧↑ / ⌃⌥⇧↓: hoán đổi khung của cửa sổ đang focus với cửa sổ nằm **ngay trên / ngay dưới** nó trong chồng.
+- "Chồng" = các cửa sổ chuẩn trên cùng màn hình với cửa sổ focus và **cùng kích thước** (sai lệch < 3 pt).
+- "Trên/dưới" tính theo **vị trí trên màn hình** (theo cạnh trên, rồi cạnh trái), KHÔNG theo thứ tự z
+  (vì bấm vào cửa sổ là nó nhảy lên trước). Không có hàng xóm → không làm gì.
+- Cả hai cửa sổ trượt sang vị trí mới (4.3). Cửa sổ focus giữ focus.
+
+## 5. Module 2 — Chuyển cửa sổ (AltTab)
+
+- Giữ **⌘** (hoặc **⌥**) và bấm **Tab** → HUD giữa màn hình liệt kê **cửa sổ** (không phải app) theo thứ tự
+  dùng gần nhất (MRU), gồm mọi app; cửa sổ đang thu nhỏ được đánh dấu và vẫn chọn được.
+- Bấm Tab tiếp = chọn kế; ⇧Tab hoặc ← = lùi; → = tới. Thả phím giữ → focus cửa sổ đã chọn (đưa lên trước,
+  bỏ thu nhỏ nếu cần, kích hoạt app). **Esc** huỷ. Bấm ⌘Tab nhanh rồi thả = về cửa sổ trước đó.
+- HUD hiện ngay với icon app + tiêu đề cửa sổ; **thumbnail** chụp nền và điền vào sau, không bao giờ làm chậm lần hiện đầu.
+- Theo dõi MRU bằng thông báo kích hoạt app/focus cửa sổ (sự kiện), không polling.
+- Tuỳ chọn: thay ⌘Tab của hệ thống (mặc định bật) — khi tắt module, ⌘Tab về lại hệ thống.
+- **Vuốt 3 ngón** (tuỳ chọn, mặc định tắt): vuốt ngang 3 ngón trên trackpad mở HUD (phải = tới, trái = lùi),
+  vuốt tiếp mỗi bước = chọn kế/trước, nhấc ngón (số ngón ≠ 3) = chuyển tới cửa sổ đã chọn. Tap gesture chỉ
+  **nghe** (không chặn sự kiện). Gợi ý người dùng đổi cử chỉ 3 ngón của macOS sang 4 ngón để tránh trùng.
+
+## 6. Module 3 — Cắt/dán Finder
+
+- Chỉ khi **Finder** là app trước nhất và **không** đang sửa văn bản (đổi tên file, ô tìm kiếm):
+  - ⌘X trên file/thư mục đang chọn = đánh dấu "cắt" (Finder vốn không có cắt file).
+  - ⌘V trong thư mục đích = **di chuyển** các mục đã cắt vào đây (tương đương ⌥⌘V của Finder).
+- Hiện toast nhỏ "Đã cắt N mục" / "Đã chuyển N mục". Huỷ trạng thái cắt khi copy thứ khác.
+- Mọi app khác và mọi ô văn bản: ⌘X/⌘V giữ nguyên hành vi gốc.
+
+## 7. Module 4 — Chụp màn hình
+
+Luồng (kiểu bấm-là-kéo, không bao giờ hiện preview sau khi chụp):
+1. Phím mặc định **⌘⇧1** (đổi được). Chụp tức thì **toàn bộ màn hình đang có con trỏ** (ScreenCaptureKit),
+   phủ overlay tối mờ lên đúng màn đó; con trỏ chữ thập.
+2. Kéo chuột chọn vùng; hiện kích thước (W×H) cạnh vùng. Kéo lại/kéo cạnh/kéo góc để chỉnh; giữ **Space** để dời
+   cả vùng. **Tab** chuyển sang màn hình kế khi có nhiều màn.
+3. Thanh công cụ cạnh vùng: bút vẽ, mũi tên, khung chữ nhật, chữ (gõ tiếng Việt Telex/VNI qua IME hệ thống
+   phải chạy đúng), **làm mờ/pixel hoá**, bảng màu, cỡ nét. **⌘Z** hoàn tác từng thao tác.
+4. Kết thúc:
+   - **⌘C** (hoặc nút Copy, hoặc double-click vùng): copy ảnh vào clipboard **chỉ ở dạng PNG** (không TIFF),
+     phát âm thanh nhẹ, **đóng overlay ngay**.
+   - **⌘S**: lưu `~/Downloads/Screenshots/Screenshot_yyyy-MM-dd_HH.mm.ss.png` **và** copy, đóng ngay.
+   - **Esc**: huỷ.
+- **Cỡ ảnh khi copy/lưu:** tuỳ chọn "1x (nhẹ, hợp gửi mạng xã hội)" — **mặc định** — hoặc "Gốc Retina".
+  1x = kích thước điểm của vùng chọn (nhẹ ~4 lần trên màn Retina).
+- Ảnh chú thích phải khớp pixel với vùng chọn; bản Gốc giữ độ nét Retina.
+- Chưa có quyền Screen Recording → không hiện overlay, mở hướng dẫn cấp quyền.
+
+## 8. Module 5 — Giữ máy thức
+
+- **Chống sleep màn:** công tắc giữ màn hình sáng (power assertion chống idle display sleep); tuỳ chọn thời
+  hạn (vô hạn / 30 phút / 1 / 2 giờ). Tắt app = nhả assertion.
+- **Gập máy vẫn chạy:** công tắc giữ máy **không ngủ khi gập nắp**, kể cả không cắm màn ngoài (màn hình vẫn tắt).
+  - Cần quyền root → một **privileged helper** cài qua `SMAppService` (người dùng duyệt 1 lần trong System
+    Settings), helper chỉ nhận đúng lệnh bật/tắt này, kiểm tra caller là CmdPocket đã ký.
+  - Không nhớ qua lần mở app (mỗi lần mở mặc định tắt). Thoát app → tắt đồng bộ trước khi thoát.
+    App crash khi đang bật → lần mở sau tự tắt.
+  - Cảnh báo trong UI: máy vẫn toả nhiệt khi gập, đừng bỏ vào balo.
+- Hai công tắc độc lập; trạng thái hiện cả trên icon menu bar (biến thể icon khi đang giữ thức).
+
+## 9. Kiểm thử & bàn giao
+
+- Unit test cho logic thuần: hình học chia cửa sổ/xếp chồng/đổi chỗ, khôi phục khung, chuyển màn,
+  bảng tra phím tắt + phát hiện trùng, bộ nhận diện vuốt, tính vùng chụp/scale 1x.
+- Script đo hiệu năng (CPU/RSS khi nghỉ, thời gian khởi động) → `docs/PERF.md`.
+- Checklist kiểm thử tay cho từng module trong `docs/TESTING.md`.
+- README tiếng Việt: build, cài, cấp quyền, tạo identity ký.

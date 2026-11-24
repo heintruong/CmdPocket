@@ -50,13 +50,14 @@ final class ModuleRegistry {
     private(set) var running: Set<ModuleID> = []
 
     /// The settings `apply()` depends on; any other defaults write (AppKit's own, other keys) is a no-op.
-    private struct Applied: Equatable { let enabled: Set<ModuleID>, overrides: [String: String], replaceCmdTab: Bool, log: Bool }
+    private struct Applied: Equatable { let enabled: Set<ModuleID>, overrides: [String: String], replaceCmdTab: Bool, swipe: Bool, log: Bool }
     private var applied: Applied?
 
     func apply() {
         let enabled = Set(ModuleID.allCases.filter(Settings.isOn))
         let now = Applied(enabled: enabled, overrides: Settings.overrides,
-                          replaceCmdTab: Settings.d.bool(forKey: "altTab.replaceCmdTab"), log: Settings.d.bool(forKey: "diag.log"))
+                          replaceCmdTab: Settings.d.bool(forKey: "altTab.replaceCmdTab"), swipe: Settings.d.bool(forKey: "altTab.swipe"),
+                          log: Settings.d.bool(forKey: "diag.log"))
         // Same settings and the tap already up (or not wanted) → nothing to do. A missing tap is retried (permission grant).
         guard now != applied || (!EventTap.shared.isRunning && !enabled.isEmpty) else { return }
         applied = now
@@ -64,6 +65,7 @@ final class ModuleRegistry {
         for id in running.subtracting(enabled) { modules[id]!.stop() }
         for id in enabled.subtracting(running) { modules[id]!.start() }
         running = enabled
+        (modules[.altTab] as! AltTabModule).setSwipe(enabled.contains(.altTab) && now.swipe)   // gesture tap only while on
         let table = HotkeyTable.build(enabled: enabled, bindings: HotkeyTable.bindings(overrides: now.overrides),
                                       replaceCmdTab: now.replaceCmdTab)
         EventTap.shared.publish(TapSnapshot(table: table, modules: modules.filter { enabled.contains($0.key) }))

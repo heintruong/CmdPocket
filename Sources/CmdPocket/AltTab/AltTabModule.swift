@@ -22,6 +22,7 @@ final class AltTabModule: Module {
     private var appMRU: [pid_t] = []             // regular apps, most recently activated first
     private var icons: [pid_t: CGImage] = [:]    // 96 px; rasterising an app icon cold costs 20–70 ms (PERF.md)
     private var hud: HUD?
+    private var swipe: SwipeTap?
 
     private var isOpen = false
     private var token = 0
@@ -67,6 +68,7 @@ final class AltTabModule: Module {
         appMRU = []
         icons = [:]
         hud = nil
+        setSwipe(false)
     }
 
     func handle(_ action: Action, event: CGEvent?) {
@@ -80,6 +82,25 @@ final class AltTabModule: Module {
         case .prev: step(false)
         case .commit: commit()
         case .cancel: end()
+        }
+    }
+
+    /// Main thread; the registry turns the gesture tap on/off with `altTab.swipe`.
+    func setSwipe(_ on: Bool) {
+        if on {
+            if swipe == nil { swipe = SwipeTap { [weak self] in self?.swiped($0) } }
+            swipe!.start()   // no-op if running; retries after an Accessibility grant
+        } else {
+            swipe?.stop()
+            swipe = nil
+        }
+    }
+
+    private func swiped(_ e: SwipeRecognizer.Event) {
+        switch e {
+        case .begin(let forward): open(forward: forward, t0: clock_gettime_nsec_np(CLOCK_UPTIME_RAW))
+        case .step(let forward): step(forward)
+        case .end: commit()
         }
     }
 

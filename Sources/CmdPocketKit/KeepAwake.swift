@@ -1,12 +1,5 @@
 import Foundation
 
-public enum KeepAwake {
-    /// End of a display-awake period; `minutes` ≤ 0 = until turned off (nil).
-    public static func end(minutes: Int, from now: Date) -> Date? {
-        minutes > 0 ? now.addingTimeInterval(TimeInterval(minutes) * 60) : nil
-    }
-}
-
 /// Mirrors `SMAppService.Status` raw values (Kit can't import ServiceManagement).
 public enum HelperStatus: Int { case notRegistered, enabled, requiresApproval, notFound }
 

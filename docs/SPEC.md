@@ -156,8 +156,8 @@ Luồng (kiểu bấm-là-kéo, không bao giờ hiện preview sau khi chụp):
 
 ## 8. Module 5 — Giữ máy thức
 
-- **Chống sleep màn:** công tắc giữ màn hình sáng (power assertion chống idle display sleep); tuỳ chọn thời
-  hạn (vô hạn / 30 phút / 1 / 2 giờ). Tắt app = nhả assertion.
+- **Chống sleep màn:** công tắc giữ màn hình sáng (power assertion chống idle display sleep). Bật = giữ đến khi
+  tắt, không có tuỳ chọn thời hạn (chủ sản phẩm chốt 2026-11-24). Tắt app = nhả assertion.
 - **Gập máy vẫn chạy:** công tắc giữ máy **không ngủ khi gập nắp**, kể cả không cắm màn ngoài (màn hình vẫn tắt).
   - Cần quyền root → một **privileged helper** cài qua `SMAppService` (người dùng duyệt 1 lần trong System
     Settings), helper chỉ nhận đúng lệnh bật/tắt này, kiểm tra caller là CmdPocket đã ký.

@@ -77,16 +77,6 @@ enum Copy {
     static let lidWarn = L("Máy vẫn toả nhiệt khi gập — đừng bỏ vào balo.", "Your Mac still gets warm when closed — don't put it in a bag.")
     static func switcherTrigger(_ replaceCmdTab: Bool) -> String { replaceCmdTab ? "⌘Tab" : "⌥Tab" }
 
-    /// "Tắt lúc 15:40 · còn 1 giờ 12 phút" — computed when shown, never ticks (UI §2.2).
-    static func awakeUntil(_ end: Date?) -> String {
-        guard let end else { return L("Bật cho đến khi bạn tắt", "On until you turn it off") }
-        let time = DateFormatter.localizedString(from: end, dateStyle: .none, timeStyle: .short)
-        let f = DateComponentsFormatter()
-        f.unitsStyle = .abbreviated
-        f.allowedUnits = [.hour, .minute]
-        let left = f.string(from: max(0, (end.timeIntervalSinceNow / 60).rounded(.down) * 60)) ?? ""
-        return String(format: L("Tắt lúc %@ · còn %@", "Until %@ · %@ left"), time, left)
-    }
 }
 
 // MARK: small building blocks
@@ -126,7 +116,6 @@ struct HintLine: View {
 struct KeepAwakeControls: View {
     @ObservedObject var model: AppModel
     var showDescriptions = false
-    @AppStorage("keepAwake.minutes") private var minutes = 0
 
     var body: some View {
         let ka = ModuleRegistry.shared.keepAwake
@@ -135,16 +124,6 @@ struct KeepAwakeControls: View {
         }
         .toggleStyle(.switch)
         if showDescriptions { HintLine(text: L("Màn hình không tự tắt khi bạn không dùng máy.", "The display won't sleep while you're idle.")) }
-        Picker(selection: $minutes) {
-            Text(verbatim: L("Vô hạn", "Always")).tag(0)
-            Text(verbatim: L("30 phút", "30 min")).tag(30)
-            Text(verbatim: L("1 giờ", "1 hr")).tag(60)
-            Text(verbatim: L("2 giờ", "2 hr")).tag(120)
-        } label: { EmptyView() }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .onChange(of: minutes) { if model.displayAwake { ka.setDisplayAwake(true) } }  // restart the period
-        if model.displayAwake { HintLine(text: Copy.awakeUntil(model.displayAwakeUntil)) }
         HStack {
             Toggle(isOn: Binding(get: { model.lidClosed }, set: { ka.setLidClosed($0) })) {
                 Text(verbatim: L("Gập máy vẫn chạy", "Run with lid closed"))

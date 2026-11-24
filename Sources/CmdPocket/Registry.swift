@@ -27,7 +27,6 @@ enum Settings {
             "altTab.replaceCmdTab": true,
             "altTab.swipe": false,
             "screenshot.retina": false,
-            "keepAwake.minutes": 0,
             "diag.log": true,
         ]
         for m in ModuleID.allCases { defaults[m.settingsKey] = true }
@@ -97,7 +96,6 @@ final class AppModel: ObservableObject {
     @Published var tapRunning = false
     @Published var welcome = false
     @Published var displayAwake = false { didSet { MenuBar.shared.updateIcon() } }
-    @Published var displayAwakeUntil: Date?
     @Published var lidClosed = false { didSet { MenuBar.shared.updateIcon() } }
     @Published var lidState = LidState.notRegistered
     @Published var finderCutCount = 0

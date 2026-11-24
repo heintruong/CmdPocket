@@ -26,7 +26,7 @@ Language = first of the system's preferred languages: `vi*` → Vietnamese, anyt
 | Keeping awake (display-awake **or** lid-closed mode on) | `command.circle.fill` | `menubar.a11y.awake` |
 
 - Template image, `NSImage.SymbolConfiguration(pointSize: 14, weight: .medium)`.
-- Swapped only on state-change events (toggle, duration expiry, helper result). Never polled.
+- Swapped only on state-change events (toggle, helper result). Never polled.
 - Left click toggles the popover. No right-click menu (Thoát lives in the popover footer).
 
 ## 2. Popover
@@ -64,8 +64,6 @@ Hints/status lines: `.callout`, `.secondary`. Warning lines: `.callout`, `.orang
 │ └────────────────────────────────────┘ │
 │ ┌ ☀ Giữ máy thức ────────────────────┐ │
 │ │ Giữ màn hình sáng              [ ●] │ │
-│ │ [Vô hạn|30 phút|1 giờ|2 giờ]        │ │
-│ │ Tắt lúc 15:40 · còn 1 giờ 12 phút   │ │
 │ │ Gập máy vẫn chạy               [○ ] │ │
 │ │ 🔥 Máy vẫn toả nhiệt khi gập — đừng bỏ vào balo.
 │ └────────────────────────────────────┘ │
@@ -97,14 +95,8 @@ capture so the popover is never in the frozen image.
 
 ### 2.2 Giữ máy thức card
 
-- Toggle `awake.display`. Under it a segmented `Picker` with `awake.dur.inf`, `awake.dur.30m`,
-  `awake.dur.1h`, `awake.dur.2h`; the choice is remembered. Changing it while on restarts the period from now.
-- Remaining line, only while on: finite → `awake.until` = "Tắt lúc {giờ} · còn {thời lượng}", where
-  {giờ} is the end time (`DateFormatter` `.short` time style) and {thời lượng} is
-  `DateComponentsFormatter` `.abbreviated`, hours+minutes, rounded down to the minute ("1 giờ 12 phút").
-  Infinite → `awake.untilOff`.
-  **It does not tick.** The string is computed when the popover opens and when the assertion state
-  changes; the end clock time is the stable, always-correct part. No timer exists for the UI.
+- Toggle `awake.display`: on = until turned off. No duration picker, no remaining-time line
+  (owner decision 2026-11-24).
 - Toggle `awake.lid`. Heat warning line `awake.lid.warn` with `flame.fill` is **always** shown under it:
   `.secondary` when off, `.orange` when on.
 - Helper not ready → the lid toggle is replaced/annotated per §8.
@@ -506,10 +498,6 @@ Contrast / Reduce Transparency automatically by using system materials and colou
 | ov.hint.tab | · Tab: màn hình kế | · Tab: next display |
 | awake.display | Giữ màn hình sáng | Keep display on |
 | awake.display.desc | Màn hình không tự tắt khi bạn không dùng máy. | The display won't sleep while you're idle. |
-| awake.dur.inf / 30m | Vô hạn / 30 phút | Always / 30 min |
-| awake.dur.1h / 2h | 1 giờ / 2 giờ | 1 hr / 2 hr |
-| awake.until | Tắt lúc %@ · còn %@ | Until %@ · %@ left |
-| awake.untilOff | Bật cho đến khi bạn tắt | On until you turn it off |
 | awake.lid | Gập máy vẫn chạy | Run with lid closed |
 | awake.lid.desc | Máy không ngủ khi gập nắp, kể cả không cắm màn ngoài. Tự tắt mỗi lần mở lại CmdPocket. | The Mac stays awake with the lid closed, even without an external display. Turns off each time CmdPocket starts. |
 | awake.lid.warn | Máy vẫn toả nhiệt khi gập — đừng bỏ vào balo. | Your Mac still gets warm when closed — don't put it in a bag. |

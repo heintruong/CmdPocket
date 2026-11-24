@@ -120,7 +120,6 @@ Settings (UserDefaults, `register(defaults:)` at launch; nothing else persisted)
 | `altTab.replaceCmdTab` | Bool | true |
 | `altTab.swipe` | Bool | false |
 | `screenshot.retina` | Bool (false = 1x) | false |
-| `keepAwake.minutes` | Int 0 (∞) / 30 / 60 / 120 — last chosen duration, not the on/off state | 0 |
 | `diag.log` | Bool | true |
 
 Keep-awake and lid-closed on/off are never persisted (SPEC §8).
@@ -372,10 +371,7 @@ Rejected (one line): lazy pasteboard promise — keeps the full-res image alive 
 ### M5 Giữ máy thức (`KeepAwakeModule`, main)
 
 - Display: `IOPMAssertionCreateWithName(kIOPMAssertPreventUserIdleDisplaySleep, kIOPMAssertionLevelOn,
-  name, &id)`. Duration: one-shot `DispatchSourceTimer` scheduled with `wallDeadline` (correct across
-  sleep), no repeat, leeway 1 s; fires → `IOPMAssertionRelease`, update `AppModel` + icon. Chosen over
-  the assertion's `kIOPMAssertionTimeoutKey` because that gives no expiry callback for the UI. The
-  popover shows the end time ("đến 15:30"), not a countdown (a countdown needs a timer).
+  name, &id)`. On = until turned off (no durations, owner decision 2026-11-24), so no timer at all.
 - Lid-closed: `HelperClient` (in the same file): `NSXPCConnection(machServiceName:
   "com.heintruong.cmdpocket.helper", options: .privileged)`, created only when the toggle is used.
   First use: `SMAppService.daemon(plistName: "com.heintruong.cmdpocket.helper.plist").register()`;

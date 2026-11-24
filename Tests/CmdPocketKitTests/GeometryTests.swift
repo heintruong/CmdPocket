@@ -1,0 +1,182 @@
+import CoreGraphics
+import Testing
+@testable import CmdPocketKit
+
+func near(_ a: CGRect, _ b: CGRect, _ t: CGFloat = 0.01) -> Bool { Geometry.close(a, b, t) }
+
+// Primary 1440×900, menu bar 25, Dock 70 at the bottom. AppKit visible (0,70,1440,805).
+let primaryH: CGFloat = 900
+let P = Geometry.flip(CGRect(x: 0, y: 70, width: 1440, height: 805), primaryHeight: primaryH)        // (0,25,1440,805)
+// 1920×1080 left of primary, bottoms aligned, menu bar 25: AppKit visible (-1920,0,1920,1055).
+let L = Geometry.flip(CGRect(x: -1920, y: 0, width: 1920, height: 1055), primaryHeight: primaryH)    // (-1920,-155,1920,1055)
+// 2560×1440 above primary, menu bar 25: AppKit visible (0,900,2560,1415).
+let A = Geometry.flip(CGRect(x: 0, y: 900, width: 2560, height: 1415), primaryHeight: primaryH)      // (0,-1415,2560,1415)
+
+@Test func flipConvertsBothWays() {
+    #expect(P == CGRect(x: 0, y: 25, width: 1440, height: 805))
+    #expect(L == CGRect(x: -1920, y: -155, width: 1920, height: 1055))
+    #expect(A == CGRect(x: 0, y: -1415, width: 2560, height: 1415))
+    #expect(Geometry.flip(L, primaryHeight: primaryH) == CGRect(x: -1920, y: 0, width: 1920, height: 1055))
+}
+
+@Test func snapLayoutsUseVisibleFrame() {
+    #expect(Geometry.frame(.left, in: P) == CGRect(x: 0, y: 25, width: 720, height: 805))
+    #expect(Geometry.frame(.right, in: P) == CGRect(x: 720, y: 25, width: 720, height: 805))
+    #expect(Geometry.frame(.top, in: P) == CGRect(x: 0, y: 25, width: 1440, height: 402.5))
+    #expect(Geometry.frame(.bottom, in: P) == CGRect(x: 0, y: 427.5, width: 1440, height: 402.5))
+    #expect(Geometry.frame(.maximize, in: P) == P)
+    #expect(Geometry.frame(.topRight, in: P) == CGRect(x: 720, y: 25, width: 720, height: 402.5))
+    #expect(Geometry.frame(.bottomLeft, in: L) == CGRect(x: -1920, y: 372.5, width: 960, height: 527.5))
+    #expect(Geometry.centered(CGRect(x: 5, y: 5, width: 400, height: 300), in: P) == CGRect(x: 520, y: 277.5, width: 400, height: 300))
+    #expect(Geometry.centered(CGRect(x: 0, y: 0, width: 2000, height: 300), in: P).width == 1440)
+}
+
+@Test func matchLayoutWithinTolerance() {
+    for layout in Layout.allCases {
+        #expect(Geometry.matchLayout(Geometry.frame(layout, in: A), in: A) == layout)
+    }
+    #expect(Geometry.matchLayout(CGRect(x: 721, y: 24, width: 718, height: 806), in: P) == .right)
+    #expect(Geometry.matchLayout(CGRect(x: 724, y: 25, width: 716, height: 805), in: P) == nil)
+    #expect(Geometry.matchLayout(Geometry.centered(CGRect(x: 0, y: 0, width: 400, height: 300), in: P), in: P) == nil)
+}
+
+@Test func displayIndexUsesCentreThenNearest() {
+    let vs = [P, L, A]
+    #expect(Geometry.displayIndex(of: CGRect(x: -500, y: 100, width: 300, height: 300), in: vs) == 1)
+    #expect(Geometry.displayIndex(of: CGRect(x: 100, y: -800, width: 300, height: 300), in: vs) == 2)
+    // centre in primary's menu bar strip (outside every visible frame) → primary
+    #expect(Geometry.displayIndex(of: CGRect(x: 500, y: 5, width: 400, height: 30), in: vs) == 0)
+}
+
+@Test func moveKeepsLayoutAcrossDisplays() {
+    let vs = [P, L, A]   // order by (minX, minY): L, A, P
+    let leftHalf = Geometry.frame(.left, in: P)
+    #expect(Geometry.moveToDisplay(leftHalf, visibles: vs, forward: true) == Geometry.frame(.left, in: L))   // P → L (wraps)
+    #expect(Geometry.moveToDisplay(leftHalf, visibles: vs, forward: false) == Geometry.frame(.left, in: A))  // P → A
+    let maxOnL = Geometry.frame(.maximize, in: L)
+    #expect(Geometry.moveToDisplay(maxOnL, visibles: vs, forward: true, scale: true) == A)
+    #expect(Geometry.moveToDisplay(leftHalf, visibles: [P], forward: true) == nil)
+}
+
+@Test func moveKeepSize() {
+    let w = CGRect(x: 100, y: 125, width: 800, height: 600)
+    let r = Geometry.moveToDisplay(w, visibles: [P, L], forward: true)!
+    #expect(r.size == w.size)
+    #expect(L.contains(r))
+    // same relative centre
+    #expect(abs((r.midX - L.minX) / L.width - (w.midX - P.minX) / P.width) < 0.001)
+    #expect(abs((r.midY - L.minY) / L.height - (w.midY - P.minY) / P.height) < 0.001)
+    // window larger than the target display is shrunk and clamped inside
+    let small = CGRect(x: 1600, y: 25, width: 1024, height: 743)
+    let big = CGRect(x: -1900, y: -100, width: 1800, height: 1000)
+    let s = Geometry.moveToDisplay(big, visibles: [L, small], forward: true)!
+    #expect(s == small)
+}
+
+@Test func moveScaleProportional() {
+    let w = CGRect(x: 100, y: 125, width: 800, height: 600)
+    let r = Geometry.moveToDisplay(w, visibles: [P, L], forward: false, scale: true)!
+    let sx = L.width / P.width, sy = L.height / P.height
+    #expect(near(r, CGRect(x: L.minX + 100 * sx, y: L.minY + 100 * sy, width: 800 * sx, height: 600 * sy)))
+    #expect(L.contains(r))
+}
+
+@Test func clampToScreens() {
+    let on = CGRect(x: 1300, y: 600, width: 800, height: 600)            // partly on P → unchanged
+    #expect(Geometry.clampToScreens(on, [P, L]) == on)
+    let off = CGRect(x: 3000, y: 100, width: 800, height: 600)           // right of everything → P
+    #expect(Geometry.clampToScreens(off, [P, L]) == CGRect(x: 640, y: 100, width: 800, height: 600))
+    let farLeft = CGRect(x: -5000, y: 2000, width: 2500, height: 600)    // → L, width clamped
+    #expect(Geometry.clampToScreens(farLeft, [P, L]) == CGRect(x: -1920, y: 300, width: 1920, height: 600))
+}
+
+// MARK: Cascade
+
+let V = CGRect(x: 0, y: 0, width: 1000, height: 800)
+let land = CGRect(x: 10, y: 10, width: 800, height: 600)
+
+@Test func cascadeOneWindowFillsVisible() {
+    #expect(Geometry.cascade([land], in: V) == [V])
+    #expect(Geometry.cascade([land], in: V, backward: true) == [V])
+    #expect(Geometry.cascade([], in: V).isEmpty)
+}
+
+@Test func cascadeLandscapeForwardAndBackward() {
+    let f = Geometry.cascade([land, land, land], in: V)
+    #expect(f == [CGRect(x: 0, y: 0, width: 900, height: 720),
+                  CGRect(x: 50, y: 40, width: 900, height: 720),
+                  CGRect(x: 100, y: 80, width: 900, height: 720)])
+    #expect(Geometry.cascade([land, land, land], in: V, backward: true) == f.reversed())
+    // last window ends exactly at the visible frame's bottom-right
+    #expect(f.last!.maxX == V.maxX && f.last!.maxY == V.maxY)
+}
+
+@Test func cascadeOffsetVisibleFrame() {
+    let f = Geometry.cascade([land, land], in: P)
+    #expect(near(f[0], CGRect(x: 0, y: 25, width: 1296, height: 724.5)))
+    #expect(near(f[1], CGRect(x: 144, y: 105.5, width: 1296, height: 724.5)))
+}
+
+@Test func cascadeMixedPortrait() {
+    let p1 = CGRect(x: 0, y: 300, width: 360, height: 700)
+    let p2 = CGRect(x: 50, y: 50, width: 240, height: 500)
+    let f = Geometry.cascade([land, p1, land, p2], in: V)
+    #expect(f[1] == CGRect(x: 640, y: 0, width: 360, height: 700))   // frontmost portrait at the right edge, top
+    #expect(f[3] == CGRect(x: 400, y: 0, width: 240, height: 500))   // next one to its left, size kept
+    #expect(f[0] == CGRect(x: 0, y: 0, width: 360, height: 720))     // landscape cascade in the 400 pt left of the strip
+    #expect(f[2] == CGRect(x: 40, y: 80, width: 360, height: 720))
+    let b = Geometry.cascade([land, p1, land, p2], in: V, backward: true)
+    #expect(b[0] == f[2] && b[2] == f[0] && b[1] == f[1])
+    // one landscape + portrait → landscape fills the remaining area
+    #expect(Geometry.cascade([land, p1], in: V)[0] == CGRect(x: 0, y: 0, width: 640, height: 800))
+}
+
+@Test func cascadeAllPortraitIsNormal() {
+    let p = CGRect(x: 0, y: 0, width: 300, height: 600)
+    #expect(Geometry.cascade([p, p], in: V) == [CGRect(x: 0, y: 0, width: 900, height: 720), CGRect(x: 100, y: 80, width: 900, height: 720)])
+    // slightly tall (h = 1.125 w) is still landscape
+    let sq = CGRect(x: 0, y: 0, width: 400, height: 450)
+    #expect(Geometry.cascade([land, sq], in: V)[1] == CGRect(x: 100, y: 80, width: 900, height: 720))
+}
+
+// MARK: Swap
+
+@Test func swapNeighboursByScreenPosition() {
+    let f = CGRect(x: 50, y: 40, width: 900, height: 720)
+    let others = [CGRect(x: 100, y: 80, width: 900, height: 720),   // 0 below
+                  CGRect(x: 0, y: 0, width: 901, height: 722),      // 1 above (size within 3 pt)
+                  CGRect(x: 0, y: 20, width: 500, height: 500),     // 2 other size
+                  CGRect(x: 1200, y: 20, width: 900, height: 720),  // 3 other screen
+                  CGRect(x: 200, y: 400, width: 900, height: 720)]  // 4 further below
+    #expect(Geometry.stackNeighbor(of: f, among: others, on: V, up: true) == 1)
+    #expect(Geometry.stackNeighbor(of: f, among: others, on: V, up: false) == 0)
+}
+
+@Test func swapTiesByLeftEdge() {
+    let f = CGRect(x: 300, y: 0, width: 300, height: 300)
+    let others = [CGRect(x: 600, y: 0, width: 300, height: 300), CGRect(x: 0, y: 0, width: 300, height: 300),
+                  CGRect(x: 0, y: 300, width: 300, height: 300)]
+    #expect(Geometry.stackNeighbor(of: f, among: others, on: V, up: true) == 1)
+    #expect(Geometry.stackNeighbor(of: f, among: others, on: V, up: false) == 0)
+}
+
+@Test func swapNoNeighbour() {
+    let f = CGRect(x: 0, y: 0, width: 900, height: 720)
+    #expect(Geometry.stackNeighbor(of: f, among: [CGRect(x: 100, y: 80, width: 903, height: 720)], on: V, up: false) == nil)
+    #expect(Geometry.stackNeighbor(of: f, among: [CGRect(x: 100, y: 80, width: 900, height: 720)], on: V, up: true) == nil)
+    #expect(Geometry.stackNeighbor(of: f, among: [], on: V, up: true) == nil)
+}
+
+// MARK: Slide
+
+@Test func slideEasing() {
+    #expect(Geometry.slideFrameCount == 12)
+    #expect(Geometry.easeOutCubic(0) == 0 && Geometry.easeOutCubic(1) == 1)
+    #expect(Geometry.easeOutCubic(0.5) == 0.875)
+    #expect(Geometry.easeOutCubic(-1) == 0 && Geometry.easeOutCubic(2) == 1)
+    let a = CGPoint(x: 0, y: 0), b = CGPoint(x: 100, y: -200)
+    #expect(Geometry.slidePosition(from: a, to: b, elapsed: 0.1) == CGPoint(x: 87.5, y: -175))
+    #expect(Geometry.slidePosition(from: a, to: b, elapsed: 0.5) == b)
+    #expect(!Geometry.shouldSlide(from: a, to: CGPoint(x: 5, y: 5)))
+    #expect(Geometry.shouldSlide(from: a, to: CGPoint(x: 0, y: 8)))
+}

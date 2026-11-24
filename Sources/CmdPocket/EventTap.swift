@@ -72,12 +72,6 @@ final class EventTap {
                                         userInfo: nil)
         else { return Log.write("tap.start failed") }
         port = p
-        setFrontmost(NSWorkspace.shared.frontmostApplication)
-        activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
-        ) { [weak self] n in
-            self?.setFrontmost(n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)
-        }
 
         let ready = DispatchSemaphore(value: 0)
         var rl: CFRunLoop?
@@ -100,6 +94,13 @@ final class EventTap {
         t.start()
         ready.wait()
         runLoop = rl
+        // After the tap is live: NSWorkspace's first use (LaunchServices) stays off the launch → ready path.
+        setFrontmost(NSWorkspace.shared.frontmostApplication)
+        activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] n in
+            self?.setFrontmost(n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)
+        }
     }
 
     private func stop() {

@@ -49,16 +49,26 @@ final class ModuleRegistry {
     ] as [Module]).map { ($0.id, $0) })
     private(set) var running: Set<ModuleID> = []
 
+    /// The settings `apply()` depends on; any other defaults write (AppKit's own, other keys) is a no-op.
+    private struct Applied: Equatable { let enabled: Set<ModuleID>, overrides: [String: String], replaceCmdTab: Bool, log: Bool }
+    private var applied: Applied?
+
     func apply() {
-        Log.on = Settings.d.bool(forKey: "diag.log")
         let enabled = Set(ModuleID.allCases.filter(Settings.isOn))
+        let now = Applied(enabled: enabled, overrides: Settings.overrides,
+                          replaceCmdTab: Settings.d.bool(forKey: "altTab.replaceCmdTab"), log: Settings.d.bool(forKey: "diag.log"))
+        // Same settings and the tap already up (or not wanted) → nothing to do. A missing tap is retried (permission grant).
+        guard now != applied || (!EventTap.shared.isRunning && !enabled.isEmpty) else { return }
+        applied = now
+        Log.on = now.log
         for id in running.subtracting(enabled) { modules[id]!.stop() }
         for id in enabled.subtracting(running) { modules[id]!.start() }
         running = enabled
-        let table = HotkeyTable.build(enabled: enabled, bindings: Settings.bindings,
-                                      replaceCmdTab: Settings.d.bool(forKey: "altTab.replaceCmdTab"))
+        let table = HotkeyTable.build(enabled: enabled, bindings: HotkeyTable.bindings(overrides: now.overrides),
+                                      replaceCmdTab: now.replaceCmdTab)
         EventTap.shared.publish(TapSnapshot(table: table, modules: modules.filter { enabled.contains($0.key) }))
-        AppModel.shared.tapRunning = EventTap.shared.isRunning
+        let tap = EventTap.shared.isRunning
+        if AppModel.shared.tapRunning != tap { AppModel.shared.tapRunning = tap }
     }
 
     func stopAll() {
@@ -79,8 +89,9 @@ final class ModuleRegistry {
 final class AppModel: ObservableObject {
     static let shared = AppModel()
 
-    @Published var accessibility = Permissions.accessibility
-    @Published var screenRecording = Permissions.screenRecording
+    // Read by refreshPermissions() before any UI shows them; not at launch (TCC round trips).
+    @Published var accessibility = false
+    @Published var screenRecording = false
     @Published var tapRunning = false
     @Published var welcome = false
     @Published var displayAwake = false { didSet { MenuBar.shared.updateIcon() } }

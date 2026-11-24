@@ -99,6 +99,7 @@ final class AppModel: ObservableObject {
     @Published var displayAwake = false { didSet { MenuBar.shared.updateIcon() } }
     @Published var displayAwakeUntil: Date?
     @Published var lidClosed = false { didSet { MenuBar.shared.updateIcon() } }
+    @Published var lidState = LidState.notRegistered
     @Published var finderCutCount = 0
 
     /// Re-read permissions (popover open, Settings open, app activation — never polled) and retry the tap.
@@ -107,6 +108,7 @@ final class AppModel: ObservableObject {
         if accessibility != ax { accessibility = ax }
         if screenRecording != sr { screenRecording = sr }
         if ax && !EventTap.shared.isRunning { ModuleRegistry.shared.apply() }
+        if ModuleRegistry.shared.running.contains(.keepAwake) { ModuleRegistry.shared.keepAwake.refreshLid() }
     }
 
     var keepingAwake: Bool { displayAwake || lidClosed }

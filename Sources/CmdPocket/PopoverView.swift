@@ -145,10 +145,15 @@ struct KeepAwakeControls: View {
         .labelsHidden()
         .onChange(of: minutes) { if model.displayAwake { ka.setDisplayAwake(true) } }  // restart the period
         if model.displayAwake { HintLine(text: Copy.awakeUntil(model.displayAwakeUntil)) }
-        Toggle(isOn: Binding(get: { model.lidClosed }, set: { ka.setLidClosed($0) })) {
-            Text(verbatim: L("Gập máy vẫn chạy", "Run with lid closed"))
+        HStack {
+            Toggle(isOn: Binding(get: { model.lidClosed }, set: { ka.setLidClosed($0) })) {
+                Text(verbatim: L("Gập máy vẫn chạy", "Run with lid closed"))
+            }
+            .toggleStyle(.switch)
+            .disabled(!model.lidState.toggleEnabled)
+            if model.lidState == .busy { ProgressView().controlSize(.small) }
         }
-        .toggleStyle(.switch)
+        lidStateRow(ka)
         if showDescriptions {
             HintLine(text: L("Máy không ngủ khi gập nắp, kể cả không cắm màn ngoài. Tự tắt mỗi lần mở lại CmdPocket.",
                              "The Mac stays awake with the lid closed, even without an external display. Turns off each time CmdPocket starts."))
@@ -156,6 +161,28 @@ struct KeepAwakeControls: View {
         Label { Text(verbatim: Copy.lidWarn) } icon: { Image(systemName: "flame.fill") }
             .font(.callout)
             .foregroundStyle(model.lidClosed ? Color.orange : Color.secondary)
+    }
+
+    /// Helper states (UI §8); nothing extra when ready.
+    @ViewBuilder private func lidStateRow(_ ka: KeepAwakeModule) -> some View {
+        let allow = Button(L("Cho phép trong Cài đặt hệ thống", "Allow in System Settings")) { ka.openApproval() }.buttonStyle(.bordered)
+        switch model.lidState {
+        case .needsApproval:
+            WarningLine(text: L("macOS cần bạn cho phép trình trợ giúp của CmdPocket một lần.", "macOS needs you to allow CmdPocket's helper once."))
+            allow
+        case .pending:
+            Label { Text(verbatim: L("Đang chờ bạn cho phép trong Cài đặt hệ thống…", "Waiting for your approval in System Settings…")) }
+                icon: { Image(systemName: "hourglass") }
+                .font(.callout).foregroundStyle(.secondary)
+            allow
+        case .error:
+            Text(verbatim: L("Không bật được. Trình trợ giúp không phản hồi.", "Couldn't turn on. The helper didn't respond.")).font(.callout).foregroundStyle(.red)
+            Button(L("Thử lại", "Try Again")) { ka.retryLid() }.buttonStyle(.bordered)
+        case .unavailable:
+            HintLine(text: L("Bản build chưa ký nên không cài được trình trợ giúp.", "This build isn't signed, so the helper can't be installed."))
+        case .notRegistered, .enabled, .busy:
+            EmptyView()
+        }
     }
 }
 

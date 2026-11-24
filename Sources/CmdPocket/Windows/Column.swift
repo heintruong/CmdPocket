@@ -2,7 +2,9 @@ import AppKit
 import CmdPocketKit
 
 /// SPEC 4.5: the last cascade that produced a portrait column, kept while it is intact so the column/cluster
-/// split can be changed with ⌃⌥= / ⌃⌥-. AX.queue only.
+/// split can be changed with ⌃⌥= / ⌃⌥- or by dragging the column's edge. AX.queue only.
+/// Cost: one AXObserver per column app (none on cluster windows), its source on the main run loop; a one-shot
+/// timer only while a column window is being resized. Nothing at idle, nothing without a live layout.
 final class Live {
     struct Win { let w: AXUIElement; let pid: pid_t; let key: UInt }
     let wins: [Win]                 // cascade order (front → back)
@@ -13,6 +15,8 @@ final class Live {
     var laid: [CGRect] = []         // frames we laid out; the actual frames once our slides are over
     var quietUntil: UInt64 = 0      // until then the windows are still moving because of us
     var gen = 0
+    var observers: [pid_t: AXObserver] = [:]
+    var drag: (index: Int, timer: DispatchSourceTimer)?   // a column window is being resized by the user
 
     init(wins: [Win], portrait: [Bool], v: CGRect, backward: Bool, ratio: Double?) {
         (self.wins, self.portrait, self.v, self.backward, self.ratio) = (wins, portrait, v, backward, ratio)
@@ -24,21 +28,88 @@ final class Live {
 extension WindowsModule {
     private static var now: UInt64 { clock_gettime_nsec_np(CLOCK_UPTIME_RAW) }
 
+    private static let notes = [kAXResizedNotification, kAXMovedNotification, kAXUIElementDestroyedNotification]
+    /// Settle delay after the last resize notification.
+    private static let debounce = DispatchTimeInterval.milliseconds(180)
+
     func goLive(_ l: Live, _ frames: [CGRect]) {
         live = l
         laidOut(l, frames)
-        Log.write("cascade.live on column=\(l.column.count) cluster=\(l.wins.count - l.column.count)")
+        let me = Unmanaged.passUnretained(self).toOpaque()    // the module lives as long as the app
+        for i in l.column {
+            let x = l.wins[i]
+            if l.observers[x.pid] == nil {
+                var o: AXObserver?
+                guard AXObserverCreate(x.pid, { _, element, note, refcon in
+                    // Main run loop: hop straight to AX.queue.
+                    let m = Unmanaged<WindowsModule>.fromOpaque(refcon!).takeUnretainedValue()
+                    let n = note as String
+                    AX.queue.async { m.columnEvent(element, n) }
+                }, &o) == .success, let o else { continue }
+                CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(o), .commonModes)
+                l.observers[x.pid] = o
+            }
+            for n in Self.notes { AXObserverAddNotification(l.observers[x.pid]!, x.w, n as CFString, me) }
+        }
+        Log.write("cascade.live on column=\(l.column.count) cluster=\(l.wins.count - l.column.count) observers=\(l.observers.count)")
     }
 
     func endLive(_ reason: String) {
-        guard live != nil else { return }
+        guard let l = live else { return }
         live = nil
+        l.drag?.timer.cancel()
+        for i in l.column {
+            guard let o = l.observers[l.wins[i].pid] else { continue }
+            for n in Self.notes { AXObserverRemoveNotification(o, l.wins[i].w, n as CFString) }
+        }
+        for o in l.observers.values { CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(o), .commonModes) }
         Log.write("cascade.live off reason=\(reason)")
+    }
+
+    /// A column window moved/resized/closed. Our own slides are ignored (quiet window, then frame == laid).
+    /// While the user resizes: only re-arm the settle timer — never touch the window being dragged.
+    func columnEvent(_ element: AXUIElement, _ note: String) {
+        guard let l = live, let i = l.column.first(where: { CFEqual(l.wins[$0].w, element) }) else { return }
+        if note == kAXUIElementDestroyedNotification { return endLive("columnClosed") }
+        guard Self.now >= l.quietUntil, let f = AX.frame(element), !f.isClose(to: l.laid[i], tolerance: 2) else { return }
+        if let d = l.drag {
+            l.drag!.index = i
+            d.timer.schedule(deadline: .now() + Self.debounce, leeway: .milliseconds(10))
+            return
+        }
+        guard intact(l) else { return endLive("clusterMoved") }
+        let t = DispatchSource.makeTimerSource(queue: AX.queue)
+        t.setEventHandler { [weak self, weak l] in
+            guard let self, let l, self.live === l else { return }
+            self.dragSettled(l)
+        }
+        t.schedule(deadline: .now() + Self.debounce, leeway: .milliseconds(10))
+        t.resume()
+        l.drag = (i, t)
+        Log.write("cascade.drag start w=\(Int(f.width))")
+    }
+
+    /// The resize went quiet and the button is up: the dragged window's width change goes to the column.
+    private func dragSettled(_ l: Live) {
+        guard let (i, t) = l.drag else { return }
+        if CGEventSource.buttonState(.combinedSessionState, button: .left) {   // still holding: wait, don't fight
+            return t.schedule(deadline: .now() + Self.debounce, leeway: .milliseconds(10))
+        }
+        t.cancel()
+        l.drag = nil
+        guard let f = AX.frame(l.wins[i].w) else { return endLive("columnClosed") }
+        guard l.v.contains(CGPoint(x: f.midX, y: f.midY)) else { return endLive("columnOtherDisplay") }
+        // Same width = moved by its title bar or only its height changed: the user is doing something else.
+        guard abs(f.width - l.laid[i].width) > 2 else { return endLive("columnMoved") }
+        let column = l.v.maxX - l.column.map { l.laid[$0].minX }.min()! + f.width - l.laid[i].width
+        l.laid[i] = f                                  // re-flow from where the user left it
+        reflow(l, ratio: Geometry.columnRatio(fromColumnWidth: column, in: l.v), src: "drag")
     }
 
     /// ⌃⌥= / ⌃⌥-: one step from the column's current width. No live layout (no column, or it changed) → nothing.
     func stepColumn(wider: Bool) {
         guard let l = live else { return Log.write("cascade.ratio skip reason=noLayout") }
+        guard l.drag == nil else { return Log.write("cascade.ratio skip reason=dragging") }
         guard intact(l) else { return endLive("changed") }
         let width = l.v.maxX - l.column.map { l.laid[$0].minX }.min()!
         reflow(l, ratio: Geometry.stepColumnRatio(Geometry.columnRatio(fromColumnWidth: width, in: l.v), wider: wider),

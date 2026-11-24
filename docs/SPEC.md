@@ -123,6 +123,8 @@ Nguyên tắc:
 - HUD hiện ngay với icon app + tiêu đề cửa sổ; **thumbnail** chụp nền và điền vào sau, không bao giờ làm chậm lần hiện đầu.
 - Theo dõi MRU bằng thông báo kích hoạt app/focus cửa sổ (sự kiện), không polling.
 - Tuỳ chọn: thay ⌘Tab của hệ thống (mặc định bật) — khi tắt module, ⌘Tab về lại hệ thống.
+- Tuỳ chọn: **chỉ cửa sổ trên màn hình hiện tại** (mặc định tắt) — màn hình chứa tâm cửa sổ trước nhất (không có thì
+  màn hình có chuột); HUD hiện trên màn hình đó. Cửa sổ thu nhỏ/ngoài màn hình tính theo khung cuối cùng của nó.
 - **Vuốt 3 ngón** (tuỳ chọn, mặc định tắt): vuốt ngang 3 ngón trên trackpad mở HUD (phải = tới, trái = lùi),
   vuốt tiếp mỗi bước = chọn kế/trước, nhấc ngón (số ngón ≠ 3) = chuyển tới cửa sổ đã chọn. Tap gesture chỉ
   **nghe** (không chặn sự kiện). Gợi ý người dùng đổi cử chỉ 3 ngón của macOS sang 4 ngón để tránh trùng.

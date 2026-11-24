@@ -88,7 +88,7 @@ capture so the popover is never in the frozen image.
 | Card | Normal | Needs permission | Other |
 |---|---|---|---|
 | **Cửa sổ** (`rectangle.split.2x1`) | Two equal-width `.bordered` buttons: `arrow.down.right` + `win.cascadeTL.short`, `arrow.up.left` + `win.cascadeBR.short`; tooltip = full action name + shortcut. Hint line `win.hint` built from bindings. | Buttons disabled; hint replaced by warning `perm.needAX`. | — |
-| **Chuyển cửa sổ** (`rectangle.on.rectangle`) | Status `alttab.status` ("Mở bằng ⌘Tab"/"⌥Tab"). Toggle row `alttab.swipe`. When swipe on: second status line `alttab.swipeOn`. | Status → `perm.needAX`; toggle disabled. | Screen Recording missing (optional for this module): extra `.secondary` line `alttab.noThumbs`. |
+| **Chuyển cửa sổ** (`rectangle.on.rectangle`) | Status `alttab.status` ("Mở bằng ⌘Tab"/"⌥Tab"). Toggle row `alttab.swipe`. When swipe on: second status line `alttab.swipeOn`. Toggle row `alttab.currentDisplay`. | Status → `perm.needAX`; toggle disabled. | Screen Recording missing (optional for this module): extra `.secondary` line `alttab.noThumbs`. |
 | **Chụp màn hình** (`camera.viewfinder`) | `.borderedProminent` button `cap.button`, current shortcut right-aligned `.secondary`. Row `cap.size` + segmented `Picker` `cap.size.1x` / `cap.size.retina` (same setting as Settings). | Button disabled; warning `perm.needSR` (or `perm.needAX` if that's what's missing; SR wins if both). | — |
 | **Finder** (`scissors`) | Status `finder.status`. If items are currently cut: second line `finder.pending` (count read on popover open). | Status → `perm.needAX`. | — |
 | **Giữ máy thức** (`sun.max`) | See §2.2. | (needs no TCC permission) | Helper states §8. |
@@ -187,6 +187,9 @@ the top of Chung, key `general.launchAtLogin`.
 - Radio `Picker` `alttab.trigger.title`: `alttab.trigger.cmd` (default; replaces macOS ⌘Tab) /
   `alttab.trigger.opt` (macOS ⌘Tab untouched). One control instead of "replace system ⌘Tab" + "trigger
   key": the two settings only make sense together.
+- Toggle `alttab.currentDisplay` (same section, under the picker; default off): the HUD lists only windows
+  whose centre is on the current display (the frontmost window's display, else the mouse's) and appears there.
+  Minimised/off-screen windows count by their last known frame.
 - Toggle `alttab.swipe` with description `alttab.swipe.desc`.
 - Below it, a hint box (shown always, `.secondary`, `info.circle`): `alttab.swipe.hint` +
   button `alttab.openTrackpad` → `x-apple.systempreferences:com.apple.Trackpad-Settings.extension`.
@@ -257,7 +260,8 @@ A list would be lighter but hides the thumbnails that SPEC already pays for.
   no animation. Background `NSVisualEffectView` material `.hudWindow`, state `.active`, corner radius 16.
   (Behind-window blur over a mostly static desktop for a short-lived panel. If Instruments shows
   WindowServer cost, swap to solid `windowBackgroundColor` — layout unchanged.)
-- Centered on the screen containing the mouse pointer (visible frame).
+- Centered on the screen containing the mouse pointer (visible frame); with `alttab.currentDisplay` on, on the
+  current display instead.
 - Max size: 80% width × 70% height of that visible frame. Padding 16, gap 12.
 
 ```
@@ -475,6 +479,7 @@ Contrast / Reduce Transparency automatically by using system materials and colou
 | alttab.trigger.cmd | ⌘Tab (thay trình chuyển của macOS) | ⌘Tab (replaces the macOS switcher) |
 | alttab.trigger.opt | ⌥Tab (giữ nguyên ⌘Tab của macOS) | ⌥Tab (keeps macOS ⌘Tab) |
 | alttab.trigger.locked | Đổi ở tab Chuyển cửa sổ | Change in the Window Switcher tab |
+| alttab.currentDisplay | Chỉ cửa sổ trên màn hình hiện tại | Only windows on the current display |
 | alttab.minimized | Đã thu nhỏ | Minimized |
 | alttab.empty | Không có cửa sổ nào | No windows |
 | finder.status | ⌘X cắt · ⌘V chuyển vào thư mục đang mở | ⌘X cuts · ⌘V moves into the open folder |

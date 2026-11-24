@@ -31,12 +31,13 @@ final class HUD {
     private var shownAt: UInt64 = 0
     private var thumbsLogged = false
 
-    /// Orders the panel in with `items` and logs `first_frame_ms` from the triggering event (`t0`, CLOCK_UPTIME_RAW ns).
-    func show(_ items: [WindowItem], selection: Int, t0: UInt64) {
+    /// Orders the panel in with `items` on `screen` (default: the mouse's) and logs `first_frame_ms` from the
+    /// triggering event (`t0`, CLOCK_UPTIME_RAW ns).
+    func show(_ items: [WindowItem], selection: Int, t0: UInt64, on screen: NSScreen? = nil) {
         let p = panel ?? makePanel()
         generation += 1
         let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
+        let screen = screen ?? NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
         scale = screen?.backingScaleFactor ?? 2
         visible = screen?.visibleFrame ?? .zero
         maxSize = CGSize(width: visible.width * 0.8, height: visible.height * 0.7)

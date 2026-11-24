@@ -186,6 +186,7 @@ private struct AltTabTab: View {
     @AppStorage("module.altTab") private var on = true
     @AppStorage("altTab.replaceCmdTab") private var replaceCmdTab = true
     @AppStorage("altTab.swipe") private var swipe = false
+    @AppStorage("altTab.currentDisplayOnly") private var currentDisplayOnly = false
     var body: some View {
         Form {
             ModuleOnSection(.altTab)
@@ -196,6 +197,7 @@ private struct AltTabTab: View {
                         Text(verbatim: L("⌥Tab (giữ nguyên ⌘Tab của macOS)", "⌥Tab (keeps macOS ⌘Tab)")).tag(false)
                     } label: { Text(verbatim: L("Mở trình chuyển bằng", "Open the switcher with")) }
                     .pickerStyle(.radioGroup)
+                    Toggle(isOn: $currentDisplayOnly) { Text(verbatim: Copy.currentDisplayOnly) }
                 }
                 Section {
                     Toggle(isOn: $swipe) {

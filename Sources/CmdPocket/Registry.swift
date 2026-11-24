@@ -26,6 +26,7 @@ enum Settings {
             "windows.displayMove": "keepSize",
             "altTab.replaceCmdTab": true,
             "altTab.swipe": false,
+            "altTab.currentDisplayOnly": false,
             "screenshot.retina": false,
             "diag.log": true,
         ]

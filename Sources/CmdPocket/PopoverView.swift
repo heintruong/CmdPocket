@@ -78,6 +78,7 @@ enum Copy {
     static let axWhy = L("Cho phím tắt, chia cửa sổ và Finder.", "For shortcuts, window snapping and Finder.")
     static let srWhy = L("Cho chụp màn hình và ảnh thu nhỏ cửa sổ.", "For screenshots and window thumbnails.")
     static let lidWarn = L("Máy vẫn toả nhiệt khi gập — đừng bỏ vào balo.", "Your Mac still gets warm when closed — don't put it in a bag.")
+    static let currentDisplayOnly = L("Chỉ cửa sổ trên màn hình hiện tại", "Only windows on the current display")
     static func switcherTrigger(_ replaceCmdTab: Bool) -> String { replaceCmdTab ? "⌘Tab" : "⌥Tab" }
 
 }
@@ -190,6 +191,7 @@ struct PopoverView: View {
     @AppStorage("module.keepAwake") private var keepAwakeOn = true
     @AppStorage("altTab.replaceCmdTab") private var replaceCmdTab = true
     @AppStorage("altTab.swipe") private var swipe = false
+    @AppStorage("altTab.currentDisplayOnly") private var currentDisplayOnly = false
     @AppStorage("screenshot.retina") private var retina = false
 
     private var missingAX: Bool { !model.accessibility && (windowsOn || altTabOn || finderOn || screenshotOn) }
@@ -310,6 +312,9 @@ struct PopoverView: View {
                 .toggleStyle(TrailingSwitch())
                 .disabled(!model.accessibility)
             if swipe { HintLine(text: L("Vuốt ngang 3 ngón để chuyển cửa sổ", "Swipe sideways with 3 fingers to switch")) }
+            Toggle(isOn: $currentDisplayOnly) { Text(verbatim: Copy.currentDisplayOnly) }
+                .toggleStyle(TrailingSwitch())
+                .disabled(!model.accessibility)
             if !model.screenRecording { HintLine(text: Copy.noThumbs) }
         }
     }

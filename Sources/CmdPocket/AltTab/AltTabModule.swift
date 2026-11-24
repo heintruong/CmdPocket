@@ -123,6 +123,18 @@ final class AltTabModule: Module {
             it.icon = icon(it.pid)
             return it
         }
+        // "Only windows on the current display": filter by CG bounds (no AX), HUD on that display.
+        var display: (index: Int, screens: [CGRect], screen: NSScreen)?
+        if Settings.d.bool(forKey: "altTab.currentDisplayOnly") {
+            let screens = NSScreen.screens, h = screens.first?.frame.height ?? 0
+            let rects = screens.map { Geometry.flip($0.frame, primaryHeight: h) }
+            let mouse = Geometry.flip(CGRect(origin: NSEvent.mouseLocation, size: .zero), primaryHeight: h).origin
+            let i = SwitcherDisplay.current(front: items.first { $0.pid == appMRU.first }?.bounds, mouse: mouse, screens: rects)
+            if screens.indices.contains(i) {
+                display = (i, rects, screens[i])
+                items = items.filter { SwitcherDisplay.isOn($0.bounds, display: i, screens: rects) }
+            }
+        }
         sel = items.count < 2 ? 0 : forward ? 1 : items.count - 1
         let tk = token
         // One hop later, so a commit already queued behind this open (quick ⌘Tab-and-release) runs first: no HUD flash.
@@ -136,8 +148,8 @@ final class AltTabModule: Module {
                     self?.commit()
                 }
             }
-            hud!.show(items, selection: sel, t0: t0)
-            appendOffscreen(tk)
+            hud!.show(items, selection: sel, t0: t0, on: display?.screen)
+            appendOffscreen(tk, display: display.map { ($0.index, $0.screens) })
         }
     }
 
@@ -192,7 +204,8 @@ final class AltTabModule: Module {
     /// Off-screen CG windows AX doesn't know are dropped: on this Mac they are hidden helper windows (some titled),
     /// so a title is not enough to tell them from a window on another Space.
     // ponytail: windows on other Spaces show only if their app exposes them via AX; SkyLight SPI would be needed otherwise.
-    private func appendOffscreen(_ tk: Int) {
+    /// With `display`, windows whose last known frame is on another display are dropped (minimised ones included).
+    private func appendOffscreen(_ tk: Int, display: (index: Int, screens: [CGRect])?) {
         let known = Set(items.map(\.id)), mru = appMRU
         AX.queue.async { [self] in
             let t0 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
@@ -200,7 +213,8 @@ final class AltTabModule: Module {
             var byPid: [pid_t: [CGWindowID: AXUIElement]] = [:]
             var extra: [WindowItem] = []
             for d in info where d[kCGWindowIsOnscreen as String] as? Bool != true {
-                guard var it = Self.item(d, regular: Set(mru)), !known.contains(it.id) else { continue }
+                guard var it = Self.item(d, regular: Set(mru)), !known.contains(it.id),
+                      display.map({ SwitcherDisplay.isOn(it.bounds, display: $0.index, screens: $0.screens) }) ?? true else { continue }
                 if byPid[it.pid] == nil { byPid[it.pid] = AX.windowsByID(pid: it.pid) }
                 guard let w = byPid[it.pid]![it.id] else { continue }
                 it.minimized = AX.isMinimized(w)

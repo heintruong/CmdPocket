@@ -12,16 +12,17 @@ IDENTITY="CmdPocket Self-Signed"
 APP=build/CmdPocket.app
 
 swift build -c release --arch arm64 --product CmdPocket
+swift build -c release --arch arm64 --product CmdPocketHelper
 BIN=$(swift build -c release --arch arm64 --show-bin-path)
 
 rm -rf build
-mkdir -p "$APP/Contents/MacOS"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Library/LaunchDaemons"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" Packaging/Info.plist > "$APP/Contents/Info.plist"
+HELPER="$APP/Contents/MacOS/CmdPocketHelper"
 cp "$BIN/CmdPocket" "$APP/Contents/MacOS/CmdPocket"
-strip -x "$APP/Contents/MacOS/CmdPocket"
-# M5 (lid-closed helper) goes here: build --product CmdPocketHelper, copy it to Contents/MacOS/, copy
-# Packaging/com.heintruong.cmdpocket.helper.plist to Contents/Library/LaunchDaemons/, strip -x, and sign it
-# (inside-out, before the app) with: codesign -f -s "$ID" -o runtime -i com.heintruong.cmdpocket.helper <helper>
+cp "$BIN/CmdPocketHelper" "$HELPER"
+cp Packaging/com.heintruong.cmdpocket.helper.plist "$APP/Contents/Library/LaunchDaemons/"
+strip -x "$APP/Contents/MacOS/CmdPocket" "$HELPER"
 
 if security find-identity -v -p codesigning | grep -q "\"$IDENTITY\""; then
     ID="$IDENTITY"
@@ -39,9 +40,13 @@ else
 EOF
 fi
 
-# Hardened runtime, no entitlements, no --deep (nested code is signed inside-out above).
+# Hardened runtime, no entitlements, no --deep: inside-out, helper first (its identifier is what launchd and
+# the helper's own caller check rely on), then the app.
+codesign -f -s "$ID" -o runtime -i com.heintruong.cmdpocket.helper "$HELPER"
 codesign -f -s "$ID" -o runtime "$APP"
+codesign --verify --strict "$HELPER"
 codesign --verify --strict "$APP"
+[ "$ID" != - ] || echo "Lid-closed mode (privileged helper): UNAVAILABLE in this ad-hoc build — the helper refuses every caller." >&2
 ditto -c -k --keepParent "$APP" build/CmdPocket.zip
 echo "Built $APP ($(du -sk "$APP" | cut -f1) KB, signed: $ID), zip: build/CmdPocket.zip ($(du -sk build/CmdPocket.zip | cut -f1) KB)"
 

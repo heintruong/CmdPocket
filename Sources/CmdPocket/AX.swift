@@ -82,17 +82,6 @@ enum AX {
         return err
     }
 
-    /// SPEC 4.1: re-check at 30 ms and 75 ms, re-set only if off by > 2 pt. Two one-shot blocks, no timer.
-    static func setFrameAndSettle(_ w: AXUIElement, _ r: CGRect, pid: pid_t) {
-        setFrame(w, r, pid: pid)
-        for ms in [30, 75] {
-            queue.asyncAfter(deadline: .now() + .milliseconds(ms)) {
-                guard let f = frame(w), !f.isClose(to: r, tolerance: 2) else { return }
-                setFrame(w, r, pid: pid)
-            }
-        }
-    }
-
     // MARK: window id + raise
 
     private typealias GetWindowFn = @convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError
@@ -117,7 +106,7 @@ enum AX {
     }
 }
 
-fileprivate extension CGRect {
+extension CGRect {
     func isClose(to r: CGRect, tolerance t: CGFloat) -> Bool {
         abs(minX - r.minX) <= t && abs(minY - r.minY) <= t && abs(width - r.width) <= t && abs(height - r.height) <= t
     }

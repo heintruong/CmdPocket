@@ -101,6 +101,7 @@ final class AltTabModule: Module {
     }
 
     private func swiped(_ e: SwipeRecognizer.Event) {
+        Log.write("swipe.event \(e) open=\(isOpen)")
         switch e {
         case .begin(let forward): open(forward: forward, t0: clock_gettime_nsec_np(CLOCK_UPTIME_RAW))
         case .step(let forward): step(forward)

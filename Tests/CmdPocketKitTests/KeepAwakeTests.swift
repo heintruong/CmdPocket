@@ -13,7 +13,8 @@ import Testing
     #expect(s(.requiresApproval, failed: true) == .needsApproval)   // approval wins over a stale error
     #expect(s(.enabled, failed: true) == .error)
     #expect(s(.enabled, busy: true, failed: true) == .busy)
-    #expect(s(.notFound) == .unavailable)
+    #expect(s(.notFound) == .notRegistered)                         // never registered yet: switchable, not "unsigned"
+    #expect(s(.notFound, failed: true) == .error)
     #expect(s(.enabled, signed: false, busy: true) == .unavailable)  // ad-hoc: never usable
 }
 

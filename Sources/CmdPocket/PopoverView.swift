@@ -172,10 +172,13 @@ struct KeepAwakeControls: View {
                 .font(.callout).foregroundStyle(.secondary)
             allow
         case .error:
-            Text(verbatim: L("Không bật được. Trình trợ giúp không phản hồi.", "Couldn't turn on. The helper didn't respond.")).font(.callout).foregroundStyle(.red)
+            Text(verbatim: model.lidError.map { L("Không cài được trình trợ giúp: ", "Couldn't install the helper: ") + $0 }
+                 ?? L("Không bật được. Trình trợ giúp không phản hồi.", "Couldn't turn on. The helper didn't respond."))
+                .font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
             Button(L("Thử lại", "Try Again")) { ka.retryLid() }.buttonStyle(.bordered)
         case .unavailable:
-            HintLine(text: L("Bản build chưa ký nên không cài được trình trợ giúp.", "This build isn't signed, so the helper can't be installed."))
+            HintLine(text: L("Bản build ký ad-hoc (chưa có chứng chỉ ký) nên không cài được trình trợ giúp. Chạy scripts/setup-signing-identity.sh rồi build lại.",
+                             "This build is ad-hoc signed (no signing certificate), so the helper can't be installed. Run scripts/setup-signing-identity.sh and rebuild."))
         case .notRegistered, .enabled, .busy:
             EmptyView()
         }

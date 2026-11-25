@@ -100,6 +100,7 @@ final class AppModel: ObservableObject {
     @Published var displayAwake = false { didSet { MenuBar.shared.updateIcon() } }
     @Published var lidClosed = false { didSet { MenuBar.shared.updateIcon() } }
     @Published var lidState = LidState.notRegistered
+    @Published var lidError: String?          // why registering the helper failed (shown in the error row)
     @Published var finderCutCount = 0
 
     /// Re-read permissions (popover open, Settings open, app activation — never polled) and retry the tap.

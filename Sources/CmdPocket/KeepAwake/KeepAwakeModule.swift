@@ -58,7 +58,7 @@ final class KeepAwakeModule: Module {
         let s = LidState(status: status, signed: Self.signed, busy: busy, failed: failed, approvalOpened: approvalOpened)
         if model.lidState != s {
             model.lidState = s
-            Log.write("awake.lid state=\(s)")
+            Log.write("awake.lid state=\(s) sm=\(service.status.rawValue) signed=\(Self.signed)")
         }
     }
 
@@ -66,8 +66,19 @@ final class KeepAwakeModule: Module {
         wanted = on
         failed = false
         guard Self.signed else { return refreshLid() }
-        if on && service.status == .notRegistered {  // first use: register; macOS then asks for approval once
-            do { try service.register() } catch { Log.write("awake.lid register err=\(error.localizedDescription)") }
+        model.lidError = nil
+        // First use: register (status is .notRegistered, or .notFound for a daemon never registered); macOS then asks
+        // for approval once in Login Items.
+        if on && (service.status == .notRegistered || service.status == .notFound) {
+            do { try service.register() } catch {
+                let e = error as NSError
+                Log.write("awake.lid register err=\(e.domain)#\(e.code) \(e.localizedDescription) sm=\(service.status.rawValue)")
+                if service.status != .requiresApproval {   // "needs approval" is reported as an error too: not a failure
+                    failed = true
+                    model.lidError = e.localizedDescription
+                    return refreshLid()
+                }
+            }
         }
         if on && service.status == .requiresApproval { return openApproval() }
         guard service.status == .enabled else {

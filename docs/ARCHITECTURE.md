@@ -25,6 +25,7 @@ Sources/CmdPocketKit/         pure logic: Foundation + CoreGraphics only, 100% u
                               stack neighbour (swap), next/prev display mapping, restore + clamp
   Hotkeys.swift               Action, ModuleID, Hotkey, defaults, HotkeyTable build + conflicts, key names
   Swipe.swift                 SwipeRecognizer state machine
+  ThumbCache.swift            switcher thumbnail cache: LRU by MRU use, staleness, eviction
   Capture.swift               selection drag/resize/move math, pixel crop rect, 1x output size, export transform
   RestoreStore.swift          original-frame memory (pure dictionary logic)
   HelperProtocol.swift        @objc XPC protocol shared by app and helper
@@ -42,6 +43,7 @@ Sources/CmdPocket/            the AppKit app (executable)
   Windows/Column.swift             live cascade column: ⌃⌥= / ⌃⌥-, edge-drag observer (SPEC 4.5)
   AltTab/AltTabModule.swift        MRU, session, window list, focusing
   AltTab/HUD.swift                 HUD panel + cells
+  AltTab/Thumbnails.swift          SCK captures + thumbnail cache (outlives the HUD)
   AltTab/SwipeTap.swift            gesture listen tap → SwipeRecognizer
   Finder/FinderModule.swift        cut/paste
   Screenshot/ScreenshotModule.swift  hotkey → permission → capture → overlay
@@ -304,11 +306,17 @@ Fill-in (async, never blocks the first frame; dropped if the session ended — s
 - `AX.queue`: per pid with off-screen items, `AX.windows(pid)` → `windowID` match → set `ax`,
   `isMinimized` (badge), AX title. Off-screen items with no AX match and no title are dropped
   (they are usually invisible helper windows); those with a title stay (other Space).
-- Thumbnails (only with Screen Recording): `SCShareableContent.excludingDesktopWindows(true,
-  onScreenWindowsOnly: false)` → `SCWindow` by id → `SCScreenshotManager.captureImage(contentFilter:
-  SCContentFilter(desktopIndependentWindow:), configuration:)` with width/height = cell pixel size,
-  `showsCursor=false`, `ignoreShadowsSingleWindow=true`; max 4 in flight, visible cells first.
-  Minimized windows keep the icon. Close → all thumbnails/`ax` refs released, panel kept empty.
+- Thumbnails (only with Screen Recording; `Thumbnails`, owned by the running module, freed on stop): a cache of
+  ≤ 30 `CGImage`s keyed by window id (Kit `ThumbCache`: LRU by switcher MRU order, staleness, eviction) outlives the
+  HUD, so cards are built with their cached image before the first frame; then every listed window whose image is
+  > 1 s old is re-captured and swapped in with a 0.15 s `CATransition` fade (icon tile → image likewise). Captures:
+  `SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)` once per burst of requests (also
+  drops cache entries of windows that no longer exist; a failed capture drops its entry) → `SCScreenshotManager.
+  captureImage(contentFilter: SCContentFilter(desktopIndependentWindow:))`, aspect-fit in the HUD well of the last
+  layout × backing scale, `showsCursor=false`, `ignoreShadowsSingleWindow=true`; ≤ 4 in flight (the capture service
+  runs them serially, ~20 ms each). Event-driven fill, no timer: switcher open (urgent, before queued work) and
+  `didActivateApplication` → the app just left gets its ≤ 3 front on-screen windows captured as last drawn. Queued
+  work finishes after the HUD closes. Minimized windows keep the icon. Close → cards and `ax` refs released, panel kept empty.
 
 Commit: `AX.raise` on `AX.queue` (unminimize, frontmost, main, raise); no AX element (other Space
 without AX exposure, or the app refuses AX) → activate the owning app only (documented limitation).
@@ -506,7 +514,7 @@ All latency events are logged with `CLOCK_UPTIME_RAW` ms and the triggering `CGE
 | Budget | How it is met | How it is measured |
 |---|---|---|
 | Idle CPU 0.0 %, energy 0 | Event-driven only: taps, NSWorkspace notifications, signal source, XPC. Timers exist only during an action (settle checks, slide, Finder wait, toast) or while a timed assertion runs (one wake at expiry). No countdown UI. | `top -l 2 -s 60 -pid $PID -stats pid,cpu,idlew,power` (2nd sample: cpu 0.0, idlew 0) after 2 min idle, popover closed, all modules on, lid-closed off |
-| RSS < 40 MB idle, 5 modules | No SwiftUI until popover; hosting controllers/windows released on close; screenshot image/annotations and HUD thumbnails released on close; no caches; AltTab HUD panel kept empty | `ps -o rss= -p $PID` after 60 s idle at: fresh launch; after popover open/close; after a Retina screenshot; after an AltTab session with thumbnails. Cross-check `footprint $PID` |
+| RSS < 40 MB idle, 5 modules | No SwiftUI until popover; hosting controllers/windows released on close; screenshot image/annotations released on close; only cache: ≤ 30 AltTab thumbnails (~50 KB each); AltTab HUD panel kept empty | `ps -o rss= -p $PID` after 60 s idle at: fresh launch; after popover open/close; after a Retina screenshot; after an AltTab session with thumbnails. Cross-check `footprint $PID` |
 | Launch → hotkeys ready < 200 ms | §11: only observers + tap at launch, everything else lazy | `ready launch_ms=` log line (process start time from `sysctl kern.proc.pid`), median of 10 cold launches |
 | Snap < 16 ms / window | Cached frontmost pid, 1 AX read + 3 AX writes, no window enumeration, no animation, `AX.queue` never blocked by UI | Log `snap dur=` from event timestamp to `setFrame` return; Finder, Safari, Chrome, Electron, Terminal |
 | ⌘Tab → HUD frame < 50 ms | First frame from CGWindowList + icons + CG titles only; panel reused; AX + SCK strictly after | Log `hud.firstFrame` in the `CATransaction` completion after `orderFront`, minus event timestamp, with 20+ windows |

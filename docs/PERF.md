@@ -144,6 +144,22 @@ Idle wakeups: a bare `NSStatusItem` app gets 1 system-driven wakeup per 60 s on 
   pixels follow at the next composite). First session after launch 7.7–9.1 ms, warm 2.3–6.5 ms. A HyperMac instance
   (also hooking ⌘Tab) was running; our later head-inserted tap swallowed ⌘Tab first in every session (no other
   window appeared mid-session).
+- M2 thumbnail cache (release `-Xswiftc -DDEBUG` from the shell, `CMDPOCKET_TEST_PID` = scratch app with 15 or 35
+  windows, 1512×982 pt @2x display, ⌘Tab posted only while the scratch app was frontmost, sessions ended with Esc).
+  Before (thumbnails captured per session, nothing kept): HUD first frame 5–7 ms with icons only; SCShareableContent
+  30–43 ms; the capture service runs captures one at a time (~18–20 ms each; 4 or 16 in flight gave the same 361 ms),
+  so the first thumbnail landed 100–130 ms and the last 360–395 ms after the HUD (15 windows; ~0.9 s for 40) — the
+  reported "flash in". After (`Thumbnails`, ≤ 30 entries kept between sessions, ARCHITECTURE M2): first open unchanged
+  (`cached=0`, icons, then fade-in 120–380 ms); every later open has all images in the first frame (`hud first_frame_ms`
+  2.5–9.3, `cached=15` of 15; 30 of 35 at the cap), confirmed with `screencapture -l` of the HUD panel right after open
+  (all cards show images, also right after the windows' content changed); the background refresh (same 100–390 ms)
+  swaps images with a 0.15 s cross-fade. App switch: leaving an app captures its ≤ 3 front windows, ~100 ms wall,
+  7.9 ms CPU per switch (vs 0.6 ms for a switch with nothing to capture), 10 switches measured. Memory: cached images are
+  IOSurfaces charged as "Owned physical footprint (unmapped)": 15 at 342×236 px = 720 KB, 30 at 216×136 px = 1.1 MB
+  (random-noise window content, the worst case for surface compression). Footprint: fresh 13.3 → 16.1 MB after 3
+  sessions (one-time HUD cost as before) → 16.2 after 6 + 3 app switches; with the first-launch popover open 27.8,
+  closed 27.3 → 28.5 MB after 6 sessions + 3 switches (and 60 s later). Idle afterwards: 0.0 % CPU, 0 idle wakeups and
+  0 ms CPU time in 40 s, no user input (HIDIdleTime 119 → 160 s).
 - M2 cold costs found and moved off the hot path (module start, utility queue): the process's first
   `CGWindowListCopyWindowInfo` call ~55 ms (warm: 0.45 ms on-screen, 2.9 ms `.optionAll`); first icon rasterise
   20–70 ms per app (NSRunningApplication.icon picks a 256 px rep) → 96 px CGImage cache per pid, filled at start and

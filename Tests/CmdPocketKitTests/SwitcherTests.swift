@@ -65,3 +65,24 @@ private let screens = [CGRect(x: 0, y: 0, width: 2320, height: 1305), CGRect(x: 
     #expect(SwitcherDisplay.isOn(CGRect(x: 4000, y: 2000, width: 300, height: 300), display: 1, screens: screens))   // last frame off-screen → nearest
     #expect(SwitcherDisplay.isOn(CGRect(x: 100, y: 100, width: 300, height: 300), display: 0, screens: screens))
 }
+
+@Test func stableOrderIgnoresFocusChanges() {
+    var o = StableOrder()
+    let first: [UInt32] = [10, 20, 30]                      // MRU when first seen: 10 focused
+    #expect(o.order(first).map { first[$0] } == [10, 20, 30])
+    let afterSwitch: [UInt32] = [20, 10, 30]                // 20 got focus: MRU changed
+    #expect(o.order(afterSwitch).map { afterSwitch[$0] } == [10, 20, 30])
+    let newWindow: [UInt32] = [40, 30, 20]                  // 40 opened (front), 10 closed
+    #expect(o.order(newWindow).map { newWindow[$0] } == [20, 30, 40])
+    let back: [UInt32] = [10, 40, 20, 30]                   // a minimised one (10) listed again keeps its place
+    #expect(o.order(back).map { back[$0] } == [10, 20, 30, 40])
+}
+
+@Test func switcherStepWrapsOrClamps() {
+    #expect(SwitcherStep.next(2, count: 3, forward: true, wrap: true) == 0)
+    #expect(SwitcherStep.next(0, count: 3, forward: false, wrap: true) == 2)
+    #expect(SwitcherStep.next(2, count: 3, forward: true, wrap: false) == 2)    // stops at the last
+    #expect(SwitcherStep.next(0, count: 3, forward: false, wrap: false) == 0)   // stops at the first
+    #expect(SwitcherStep.next(1, count: 3, forward: true, wrap: false) == 2)
+    #expect(SwitcherStep.next(0, count: 0, forward: true, wrap: false) == 0)
+}

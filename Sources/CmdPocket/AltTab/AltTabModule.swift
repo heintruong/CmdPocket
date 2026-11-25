@@ -29,6 +29,8 @@ final class AltTabModule: Module {
     private var token = 0
     private var items: [WindowItem] = []
     private var sel = 0
+    private var swiping = false            // this session was opened by a 3-finger swipe
+    private var stable = StableOrder()     // swipe order, kept for the app's life
 
     func start() {
         started = true
@@ -103,7 +105,7 @@ final class AltTabModule: Module {
     private func swiped(_ e: SwipeRecognizer.Event) {
         Log.write("swipe.event \(e) open=\(isOpen)")
         switch e {
-        case .begin(let forward): open(forward: forward, t0: clock_gettime_nsec_np(CLOCK_UPTIME_RAW))
+        case .begin(let forward): open(forward: forward, t0: clock_gettime_nsec_np(CLOCK_UPTIME_RAW), swipe: true)
         case .step(let forward): step(forward)
         case .end:
             EventTap.shared.endSession()
@@ -113,9 +115,10 @@ final class AltTabModule: Module {
 
     // MARK: session
 
-    private func open(forward: Bool, t0: UInt64) {
+    private func open(forward: Bool, t0: UInt64, swipe: Bool = false) {
         if isOpen { return step(forward) }
         isOpen = true
+        swiping = swipe
         token &+= 1
         let regular = Set(appMRU), me = getpid()
         let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
@@ -136,7 +139,18 @@ final class AltTabModule: Module {
                 items = items.filter { SwitcherDisplay.isOn($0.bounds, display: i, screens: rects) }
             }
         }
-        sel = items.count < 2 ? 0 : forward ? 1 : items.count - 1
+        if swipe {
+            // Stable order (focus changes don't reshuffle it); start from the focused window, one step its way.
+            let focused = items.first?.id
+            items = stable.order(items.map(\.id)).map { items[$0] }
+            if let f = items.firstIndex(where: { $0.id == focused }) {
+                sel = SwitcherStep.next(f, count: items.count, forward: forward, wrap: false)
+            } else {
+                sel = forward ? 0 : max(items.count - 1, 0)
+            }
+        } else {
+            sel = items.count < 2 ? 0 : forward ? 1 : items.count - 1
+        }
         let tk = token
         // One hop later, so a commit already queued behind this open (quick ⌘Tab-and-release) runs first: no HUD flash.
         DispatchQueue.main.async { [self] in
@@ -156,7 +170,7 @@ final class AltTabModule: Module {
 
     private func step(_ forward: Bool) {
         guard isOpen, !items.isEmpty else { return }
-        sel = (sel + (forward ? 1 : items.count - 1)) % items.count
+        sel = SwitcherStep.next(sel, count: items.count, forward: forward, wrap: !swiping)
         hud?.select(sel)
     }
 
@@ -237,7 +251,13 @@ final class AltTabModule: Module {
             DispatchQueue.main.async { [self] in
                 guard isOpen, token == tk else { return }
                 items += extra.map { var it = $0; it.icon = icon(it.pid); return it }
+                if swiping {   // minimised / off-screen ones go to their stable place; the selection stays on its window
+                    let selected = items.indices.contains(sel) ? items[sel].id : nil
+                    items = stable.order(items.map(\.id)).map { items[$0] }
+                    sel = items.firstIndex { $0.id == selected } ?? sel
+                }
                 hud?.update(items)
+                if swiping { hud?.select(sel) }
             }
         }
     }

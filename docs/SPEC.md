@@ -156,6 +156,10 @@ Sau khi xếp chồng có cột cửa sổ dọc (4.2), người dùng chỉnh �
 - **Vuốt 3 ngón** (tuỳ chọn, mặc định tắt): vuốt ngang 3 ngón trên trackpad mở HUD (phải = tới, trái = lùi),
   vuốt tiếp mỗi bước = chọn kế/trước, nhấc ngón (số ngón ≠ 3) = chuyển tới cửa sổ đã chọn. Tap gesture chỉ
   **nghe** (không chặn sự kiện). Gợi ý người dùng đổi cử chỉ 3 ngón của macOS sang 4 ngón để tránh trùng.
+  - Khi vuốt, thứ tự cửa sổ **cố định** (không theo dùng gần nhất): mỗi cửa sổ giữ vị trí lần đầu nó xuất hiện,
+    cửa sổ mới thêm vào cuối, đổi focus không làm đảo chỗ. Lựa chọn bắt đầu từ cửa sổ đang focus rồi đi một bước
+    theo hướng vuốt. Tới đầu/cuối danh sách thì **dừng lại**, không quay vòng.
+  - ⌘Tab / ⌥Tab giữ thứ tự dùng gần nhất và quay vòng (bấm nhanh = về cửa sổ trước đó).
 
 ## 6. Module 3 — Cắt/dán Finder
 

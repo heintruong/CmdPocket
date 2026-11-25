@@ -92,3 +92,28 @@ public enum SwitcherDisplay {
         Geometry.displayIndex(of: frame, in: screens) == display
     }
 }
+
+/// Swipe order (SPEC §5): each window keeps the place it was first seen at, whichever window gets focus, so a
+/// swipe always walks the same row. New windows go to the end; windows no longer listed simply don't show.
+public struct StableOrder {
+    private var rank: [UInt32: Int] = [:]
+    private var next = 0
+    public init() {}
+
+    /// Indices into `ids` in stable order. Ids never seen before are ranked after all known ones, in the given order.
+    public mutating func order(_ ids: [UInt32]) -> [Int] {
+        for id in ids where rank[id] == nil { rank[id] = next; next += 1 }
+        // ponytail: forget closed windows only past 512 entries (keeps the ones listed now); window ids aren't reused soon.
+        if rank.count > 512 { let keep = Set(ids); rank = rank.filter { keep.contains($0.key) } }
+        return ids.indices.sorted { rank[ids[$0]]! < rank[ids[$1]]! }
+    }
+}
+
+public enum SwitcherStep {
+    /// Next selection: ⌘Tab wraps around (MRU quick toggle); a swipe stops at the first / last item.
+    public static func next(_ sel: Int, count: Int, forward: Bool, wrap: Bool) -> Int {
+        guard count > 0 else { return 0 }
+        let n = sel + (forward ? 1 : -1)
+        return wrap ? (n + count) % count : min(max(n, 0), count - 1)
+    }
+}

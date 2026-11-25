@@ -98,6 +98,11 @@ Nguyên tắc:
 - **Cửa sổ dọc** (cao > rộng × 1.15, vd. Android emulator, điện thoại giả lập): **giữ nguyên kích thước**, dời sát
   mép phải, căn trên; nhiều cái thì xếp cạnh nhau từ phải sang trái. Cửa sổ ngang cascade trong phần còn lại.
   Nếu toàn bộ là cửa sổ dọc → cascade bình thường.
+- **Cột người dùng tự đặt:** cửa sổ cao trọn vùng hiển thị, sát mép trái hoặc phải và hẹp hơn màn hình (vd. sau ⌃⌥← /
+  ⌃⌥→, hoặc cột đã chỉnh ở 4.5) cũng là **cột**, trên **mọi màn hình** — kể cả màn ngoài rộng, nơi nửa màn hình là
+  cửa sổ ngang nên phép thử "cao > rộng × 1.15" không nhận ra. Cột giữ nguyên bề rộng và nằm ở **phía mép của nó**
+  (cửa sổ cột trước nhất quyết định trái/phải); phần còn lại xếp chồng bên cạnh. Có cột tự đặt thì không áp tỉ lệ r
+  đã lưu (4.5) cho lần xếp đó.
 - Sau khi xếp, "Khôi phục" (⌃⌥⌫) vẫn đưa từng cửa sổ về khung trước khi xếp.
 
 ### 4.3 Hiệu ứng trượt
@@ -118,7 +123,7 @@ Nguyên tắc:
 Sau khi xếp chồng có cột cửa sổ dọc (4.2), người dùng chỉnh được bề rộng cột so với phần chồng ngang.
 - **Tỉ lệ cột** r = bề rộng cột / bề rộng vùng hiển thị, giới hạn **15 %–65 %** (cột không quá hẹp, phần chồng
   còn ≥ 35 %). Chưa chỉnh lần nào → cửa sổ dọc giữ kích thước gốc như 4.2. Đã có r → cột rộng r × vùng hiển thị,
-  cao trọn vùng hiển thị; nhiều cửa sổ dọc thì chia đều bề rộng cột, đứng cạnh nhau (trước nhất sát mép phải).
+  cao trọn vùng hiển thị; nhiều cửa sổ dọc thì chia đều bề rộng cột, đứng cạnh nhau (trước nhất sát mép cột).
   Phần chồng ngang xếp chồng trong phần còn lại như 4.2. r được lưu lại và dùng cho các lần xếp chồng sau.
 - **Phím tắt:** ⌃⌥= cột rộng hơn, ⌃⌥- cột hẹp hơn; mỗi lần ±10 % bề rộng vùng hiển thị (tính từ bề rộng cột hiện
   tại), chặn ở hai đầu. Cột đổi khung, phần chồng xếp lại bằng hiệu ứng trượt (4.3). Đổi được phím như mọi hành động.

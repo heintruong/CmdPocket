@@ -233,3 +233,44 @@ let land = CGRect(x: 10, y: 10, width: 800, height: 600)
     #expect(!Geometry.shouldSlide(from: a, to: CGPoint(x: 5, y: 5)))
     #expect(Geometry.shouldSlide(from: a, to: CGPoint(x: 0, y: 8)))
 }
+
+// MARK: Edge column (bug: half of a wide external display is landscape, so it was cascaded with the rest)
+
+@Test func edgeColumnIsDisplayIndependent() {
+    let rightHalf = Geometry.frame(.right, in: L), leftHalf = Geometry.frame(.left, in: A)
+    #expect(!Geometry.isPortrait(rightHalf))                          // 960×1055: landscape-ish, the old test failed here
+    #expect(Geometry.edgeColumn(rightHalf, in: L) == .right)
+    #expect(Geometry.edgeColumn(leftHalf, in: A) == .left)
+    #expect(Geometry.edgeColumn(Geometry.frame(.left, in: P), in: P) == .left)
+    // Terminal-style rounding: a few points short on the inner/bottom edges still counts.
+    let rounded = CGRect(x: rightHalf.minX + 7, y: rightHalf.minY, width: rightHalf.width - 7, height: rightHalf.height - 12)
+    #expect(Geometry.edgeColumn(rounded, in: L) == .right)
+    #expect(Geometry.edgeColumn(L, in: L) == nil)                                        // maximised
+    #expect(Geometry.edgeColumn(Geometry.centered(CGRect(x: 0, y: 0, width: 600, height: 400), in: L), in: L) == nil)
+    #expect(Geometry.edgeColumn(Geometry.frame(.topRight, in: L), in: L) == nil)         // not full height
+    let cascaded = Geometry.cascade([land, land], in: L)[0]                               // 90 % cluster window
+    #expect(Geometry.edgeColumn(cascaded, in: L) == nil)
+}
+
+@Test func cascadeKeepsEdgeColumnOnNegativeOriginDisplay() {
+    let col = Geometry.frame(.right, in: L)
+    let others = [CGRect(x: -1800, y: -100, width: 900, height: 600), CGRect(x: -1500, y: 0, width: 800, height: 500)]
+    let out = Geometry.cascade([others[0], col, others[1]], in: L, portrait: [false, true, false], side: .right)
+    #expect(out[1] == col)                                            // natural width: the half stays a half
+    let area = CGRect(x: L.minX, y: L.minY, width: L.width / 2, height: L.height)
+    #expect(out[0] == CGRect(x: area.minX, y: area.minY, width: area.width * 0.9, height: area.height * 0.9))
+    #expect(out[2].maxX <= area.maxX + 0.001 && out[2].maxY <= area.maxY + 0.001)
+    #expect(out.allSatisfy { L.contains($0) })
+}
+
+@Test func cascadeLeftColumnOnDisplayAbove() {
+    let col = CGRect(x: A.minX, y: A.minY, width: 800, height: A.height)
+    let out = Geometry.cascade([col, land, land], in: A, portrait: [true, false, false], side: .left)
+    #expect(out[0] == col)
+    #expect(out[1].minX == A.minX + 800 && out[1].minY == A.minY)     // cluster starts right of the column
+    #expect(out[2].maxX <= A.maxX + 0.001)
+    // With a ratio the left column is ratio × width, frontmost at the edge.
+    let r = Geometry.cascade([col, land, land], in: A, ratio: 0.3, portrait: [true, false, false], side: .left)
+    #expect(r[0] == CGRect(x: A.minX, y: A.minY, width: A.width * 0.3, height: A.height))
+    #expect(r[1].minX == A.minX + A.width * 0.3)
+}

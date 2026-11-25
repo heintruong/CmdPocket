@@ -7,6 +7,9 @@ public enum Layout: CaseIterable, Sendable {
 
 /// Window geometry (SPEC §4). Every rect is in AX coordinates (origin = top-left of the primary
 /// screen, y grows down) unless a function says otherwise; `visible` = screen visible frame in AX coords.
+/// The edge a cascade column hugs (SPEC 4.2 / 4.5).
+public enum ColumnSide: Sendable { case left, right }
+
 public enum Geometry {
 
     // MARK: Coordinates
@@ -86,31 +89,31 @@ public enum Geometry {
     // MARK: Cascade (SPEC 4.2)
 
     /// Cascaded frames for `frames` given front-to-back; result is in the same order.
-    /// Forward: frontmost top-left; backward: frontmost bottom-right. Portrait windows go in a column at the right
-    /// edge, frontmost rightmost: with `ratio` nil they keep their size (top-aligned, packed right-to-left); with a
+    /// Forward: frontmost top-left; backward: frontmost bottom-right. Column windows (`portrait`) go in a column at the
+    /// `side` edge, frontmost nearest the edge: with `ratio` nil they keep their size (top-aligned, packed inwards); with a
     /// `ratio` (SPEC 4.5) the column is `ratio` × visible width (clamped) split equally, full height each.
-    /// Landscape ones cascade left of the column. `portrait` overrides the per-window aspect test.
+    /// The others cascade in the rest. `portrait` overrides the per-window aspect test.
     public static func cascade(_ frames: [CGRect], in v: CGRect, backward: Bool = false,
-                               ratio: Double? = nil, portrait: [Bool]? = nil) -> [CGRect] {
+                               ratio: Double? = nil, portrait: [Bool]? = nil, side: ColumnSide = .right) -> [CGRect] {
         let portrait = portrait ?? frames.map(isPortrait)
         let allPortrait = !portrait.contains(false)
         var out = frames
-        var stripLeft = v.maxX
         let column = allPortrait ? [] : frames.indices.filter { portrait[$0] }
-        if let r = ratio, !column.isEmpty {
-            let w = v.width * CGFloat(clampColumnRatio(r)) / CGFloat(column.count)
-            for (k, i) in column.enumerated() { out[i] = CGRect(x: v.maxX - CGFloat(k + 1) * w, y: v.minY, width: w, height: v.height) }
-            stripLeft = v.maxX - CGFloat(column.count) * w
-        } else {
-            for i in column {
-                let r = clamp(CGRect(x: stripLeft - frames[i].width, y: v.minY, width: frames[i].width, height: frames[i].height), into: v)
-                out[i] = r
-                stripLeft = r.minX
-            }
+        var edge = side == .right ? v.maxX : v.minX     // inner edge of the column so far
+        let equal = ratio.map { v.width * CGFloat(clampColumnRatio($0)) / CGFloat(max(column.count, 1)) }
+        for i in column {
+            let w = min(equal ?? frames[i].width, v.width), h = equal == nil ? frames[i].height : v.height
+            let r = clamp(CGRect(x: side == .right ? edge - w : edge, y: v.minY, width: w, height: h), into: v)
+            out[i] = r
+            edge = side == .right ? r.minX : r.maxX
         }
+        let used = side == .right ? v.maxX - edge : edge - v.minX
         // ponytail: a portrait strip wider than 3/4 of the screen is ignored for the landscape area (windows overlap it).
         var area = v
-        if stripLeft - v.minX >= v.width / 4 { area.size.width = stripLeft - v.minX }
+        if v.width - used >= v.width / 4 {
+            area.size.width = v.width - used
+            if side == .left { area.origin.x = edge }
+        }
         let cascading = frames.indices.filter { allPortrait || !portrait[$0] }
         let n = cascading.count
         guard n > 1 else {
@@ -133,6 +136,16 @@ public enum Geometry {
     public static let columnRatioRange: ClosedRange<Double> = 0.15...0.65
     /// One ⌃⌥= / ⌃⌥- press.
     public static let columnRatioStep = 0.1
+
+    /// Which edge a window the user put in a column hugs: full visible height, flush with the left or right edge,
+    /// narrower than the screen (a ⌃⌥←/→ half, a resized column…). Display-independent, unlike the aspect test: half of a
+    /// wide external screen is landscape. `tol` absorbs apps that round their size (Terminal's character grid).
+    public static func edgeColumn(_ r: CGRect, in v: CGRect, tol: CGFloat = 16) -> ColumnSide? {
+        guard abs(r.minY - v.minY) <= tol, abs(r.maxY - v.maxY) <= tol, r.width < v.width - tol else { return nil }
+        if abs(r.minX - v.minX) <= tol { return .left }
+        if abs(r.maxX - v.maxX) <= tol { return .right }
+        return nil
+    }
 
     /// Portrait = taller than 1.15 × its width (SPEC 4.2).
     public static func isPortrait(_ r: CGRect) -> Bool { r.height > r.width * 1.15 }

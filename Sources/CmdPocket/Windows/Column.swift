@@ -10,6 +10,7 @@ final class Live {
     let wins: [Win]                 // cascade order (front → back)
     let portrait: [Bool]            // column membership, fixed for the layout's life
     let v: CGRect                   // visible frame of the layout's display
+    let side: ColumnSide            // edge the column hugs
     let backward: Bool
     var ratio: Double?
     var laid: [CGRect] = []         // frames we laid out; the actual frames once our slides are over
@@ -18,11 +19,15 @@ final class Live {
     var observers: [pid_t: AXObserver] = [:]
     var drag: (index: Int, timer: DispatchSourceTimer)?   // a column window is being resized by the user
 
-    init(wins: [Win], portrait: [Bool], v: CGRect, backward: Bool, ratio: Double?) {
-        (self.wins, self.portrait, self.v, self.backward, self.ratio) = (wins, portrait, v, backward, ratio)
+    init(wins: [Win], portrait: [Bool], v: CGRect, side: ColumnSide, backward: Bool, ratio: Double?) {
+        (self.wins, self.portrait, self.v, self.side, self.backward, self.ratio) = (wins, portrait, v, side, backward, ratio)
     }
 
     var column: [Int] { wins.indices.filter { portrait[$0] } }
+    /// Width of the column as laid out, from its screen edge to its inner edge.
+    var columnWidth: CGFloat {
+        side == .right ? v.maxX - column.map { laid[$0].minX }.min()! : column.map { laid[$0].maxX }.max()! - v.minX
+    }
 }
 
 extension WindowsModule {
@@ -101,7 +106,7 @@ extension WindowsModule {
         guard l.v.contains(CGPoint(x: f.midX, y: f.midY)) else { return endLive("columnOtherDisplay") }
         // Same width = moved by its title bar or only its height changed: the user is doing something else.
         guard abs(f.width - l.laid[i].width) > 2 else { return endLive("columnMoved") }
-        let column = l.v.maxX - l.column.map { l.laid[$0].minX }.min()! + f.width - l.laid[i].width
+        let column = l.columnWidth + f.width - l.laid[i].width
         l.laid[i] = f                                  // re-flow from where the user left it
         reflow(l, ratio: Geometry.columnRatio(fromColumnWidth: column, in: l.v), src: "drag")
     }
@@ -111,8 +116,7 @@ extension WindowsModule {
         guard let l = live else { return Log.write("cascade.ratio skip reason=noLayout") }
         guard l.drag == nil else { return Log.write("cascade.ratio skip reason=dragging") }
         guard intact(l) else { return endLive("changed") }
-        let width = l.v.maxX - l.column.map { l.laid[$0].minX }.min()!
-        reflow(l, ratio: Geometry.stepColumnRatio(Geometry.columnRatio(fromColumnWidth: width, in: l.v), wider: wider),
+        reflow(l, ratio: Geometry.stepColumnRatio(Geometry.columnRatio(fromColumnWidth: l.columnWidth, in: l.v), wider: wider),
                src: wider ? "wider" : "narrower")
     }
 
@@ -121,7 +125,7 @@ extension WindowsModule {
         let t0 = Self.now
         l.ratio = ratio
         Settings.d.set(ratio, forKey: "windows.cascadeRatio")
-        let targets = Geometry.cascade(l.laid, in: l.v, backward: l.backward, ratio: ratio, portrait: l.portrait)
+        let targets = Geometry.cascade(l.laid, in: l.v, backward: l.backward, ratio: ratio, portrait: l.portrait, side: l.side)
         var moved = 0
         for (i, x) in l.wins.enumerated() where !targets[i].isClose(to: l.laid[i], tolerance: 1) {
             settling[x.key] = nil

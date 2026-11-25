@@ -186,10 +186,17 @@ final class AltTabModule: Module {
 
     // MARK: window list
 
+    #if DEBUG
+    /// Test hook (as in WindowsModule): list only this pid's windows, never the user's.
+    private static let testPID = ProcessInfo.processInfo.environment["CMDPOCKET_TEST_PID"].flatMap { pid_t($0) }
+    #else
+    private static let testPID: pid_t? = nil
+    #endif
+
     /// A CGWindowList entry that can be switched to: layer 0, visible, ≥ 50×50 pt, owned by a regular app.
     private static func item(_ d: [String: Any], regular: Set<pid_t>) -> WindowItem? {
         guard d[kCGWindowLayer as String] as? Int == 0, (d[kCGWindowAlpha as String] as? Double ?? 0) > 0,
-              let pid = d[kCGWindowOwnerPID as String] as? pid_t, regular.contains(pid),
+              let pid = d[kCGWindowOwnerPID as String] as? pid_t, regular.contains(pid), testPID == nil || pid == testPID,
               let id = d[kCGWindowNumber as String] as? CGWindowID,
               let b = d[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: b as CFDictionary),
               r.width >= 50, r.height >= 50

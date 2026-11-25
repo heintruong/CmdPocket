@@ -1,12 +1,15 @@
 import AppKit
 import CmdPocketKit
-import ScreenCaptureKit
 
 /// AltTab HUD (UI §5): one non-activating panel, created on first use and kept (empty while closed). Cards are
-/// plain CALayers laid out once per show; thumbnails only swap layer contents later (no relayout, no shift).
-/// Main thread only.
+/// plain CALayers laid out once per show; cached thumbnails are in the cards before the first frame, fresh ones
+/// only swap layer contents later with a short fade (no relayout, no shift). Main thread only.
 final class HUD {
     var onClick: ((Int) -> Void)?
+    /// Cached thumbnail for a window (`Thumbnails`), read when cards are built.
+    var cached: ((CGWindowID) -> CGImage?)?
+    /// Pixel box a thumbnail is drawn in at the current layout.
+    var wellPixels: CGSize { CGSize(width: layout.well.width * scale, height: layout.well.height * scale) }
     var isVisible: Bool { panel?.isVisible ?? false }
 
     private struct Card { let root: CALayer, well: CALayer, icon: CALayer, thumb: CALayer }
@@ -22,14 +25,7 @@ final class HUD {
     private var sel = 0, scroll = 0, scale: CGFloat = 2
     private var empty: CATextLayer?
 
-    // Thumbnails: dropped on close via `generation`.
-    private var generation = 0
-    private var thumbs: [CGWindowID: CGImage] = [:]
-    private var scWindows: [CGWindowID: SCWindow]?
-    private var requested: Set<CGWindowID> = []
-    private var inFlight = 0
-    private var shownAt: UInt64 = 0
-    private var thumbsLogged = false
+    private var generation = 0   // drops the deferred accessibility build of a closed session
 
     /// Orders the panel in with `items` on `screen` (default: the mouse's) and logs `first_frame_ms` from the
     /// triggering event (`t0`, CLOCK_UPTIME_RAW ns).
@@ -43,22 +39,36 @@ final class HUD {
         maxSize = CGSize(width: visible.width * 0.8, height: visible.height * 0.7)
         sel = selection
         scroll = 0
-        thumbsLogged = false
         rebuild(items)
         p.orderFrontRegardless()
         p.display()
         CATransaction.flush()
-        shownAt = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
-        Log.write("hud first_frame_ms=\(String(format: "%.2f", Double(shownAt &- t0) / 1e6)) n=\(items.count)")
+        let ms = Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- t0) / 1e6
+        Log.write("hud first_frame_ms=\(String(format: "%.2f", ms)) n=\(items.count) cached=\(cards.filter { !$0.thumb.isHidden }.count)")
         let g = generation
-        DispatchQueue.main.async { [self] in loadThumbnails(g) }   // after the first frame went out
+        DispatchQueue.main.async { [self] in if g == generation, isVisible { setAccessibility() } }   // after the first frame
     }
 
-    /// Re-lays out after items were appended (off-screen windows); captured thumbnails are kept.
+    /// Re-lays out after items were appended (off-screen windows); thumbnails come back from the cache.
     func update(_ items: [WindowItem]) {
         guard isVisible else { return }
         rebuild(items)
-        pump()
+    }
+
+    /// A fresh capture for `id`: replaces the icon or the cached image with a short cross-fade.
+    func setThumb(_ img: CGImage, _ id: CGWindowID) {
+        guard isVisible, let i = items.firstIndex(where: { $0.id == id && !$0.minimized }) else { return }
+        let c = cards[i], fade = CATransition()
+        fade.type = .fade
+        fade.duration = 0.15
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        c.well.add(fade, forKey: "fade")
+        c.thumb.contents = img
+        c.thumb.isHidden = false
+        c.icon.isHidden = true
+        c.well.backgroundColor = nil
+        CATransaction.commit()
     }
 
     func select(_ i: Int) {
@@ -87,10 +97,6 @@ final class HUD {
         cards = []
         empty = nil
         items = []
-        thumbs = [:]
-        scWindows = nil
-        requested = []
-        inFlight = 0
         grid.setAccessibilityChildren(nil)
     }
 
@@ -131,7 +137,7 @@ final class HUD {
         return p
     }
 
-    /// Layout for `items`, panel resized + centred, all cards rebuilt (thumbnails reapplied from `thumbs`).
+    /// Layout for `items`, panel resized + centred, all cards rebuilt (thumbnails from the cache).
     private func rebuild(_ items: [WindowItem]) {
         self.items = items
         layout = SwitcherGrid(count: items.count, max: maxSize)
@@ -190,7 +196,7 @@ final class HUD {
         thumb.cornerRadius = 6
         thumb.masksToBounds = true
         thumb.contentsGravity = .resizeAspect
-        if let img = thumbs[it.id] {
+        if !it.minimized, let img = cached?(it.id) {
             thumb.contents = img
             icon.isHidden = true
         } else {
@@ -244,67 +250,6 @@ final class HUD {
                     .withSymbolConfiguration(cfg)?.cgImage(forProposedRect: &r, context: nil, hints: nil)
             }
         }
-    }
-
-    // MARK: thumbnails (ScreenCaptureKit, only with Screen Recording; silently skipped otherwise)
-
-    private func loadThumbnails(_ g: Int) {
-        guard g == generation, isVisible else { return }
-        setAccessibility()
-        guard CGPreflightScreenCaptureAccess(), items.contains(where: { !$0.minimized }) else { return }
-        SCShareableContent.getExcludingDesktopWindows(true, onScreenWindowsOnly: false) { content, _ in
-            let wins = Dictionary((content?.windows ?? []).map { ($0.windowID, $0) }, uniquingKeysWith: { a, _ in a })
-            DispatchQueue.main.async { [self] in
-                guard g == generation else { return }
-                scWindows = wins
-                pump()
-            }
-        }
-    }
-
-    /// Keeps up to 4 captures in flight, visible cards first, each at its card's pixel size.
-    private func pump() {
-        guard let sc = scWindows else { return }
-        let firstVisible = scroll * layout.cols, lastVisible = min(items.count, (scroll + layout.visibleRows) * layout.cols)
-        let order = Array(firstVisible..<lastVisible) + Array(0..<firstVisible) + Array(lastVisible..<items.count)
-        for i in order where inFlight < 4 {
-            let it = items[i]
-            guard !it.minimized, thumbs[it.id] == nil, !requested.contains(it.id), let w = sc[it.id] else { continue }
-            requested.insert(it.id)
-            inFlight += 1
-            let px = SwitcherGrid.aspectFit(it.bounds.size, in: CGRect(origin: .zero, size: layout.well.size)).size
-            let cfg = SCStreamConfiguration()
-            cfg.width = Int(px.width * scale)
-            cfg.height = Int(px.height * scale)
-            cfg.showsCursor = false
-            cfg.ignoreShadowsSingleWindow = true
-            let g = generation, id = it.id
-            SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: w), configuration: cfg) { img, _ in
-                DispatchQueue.main.async { [self] in
-                    guard g == generation else { return }
-                    inFlight -= 1
-                    if let img { setThumb(img, id) }
-                    pump()
-                    if inFlight == 0 && !thumbsLogged {
-                        thumbsLogged = true
-                        Log.write("hud thumbs_ms=\(String(format: "%.1f", Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- shownAt) / 1e6)) n=\(thumbs.count)")
-                    }
-                }
-            }
-        }
-    }
-
-    private func setThumb(_ img: CGImage, _ id: CGWindowID) {
-        thumbs[id] = img
-        guard let i = items.firstIndex(where: { $0.id == id }) else { return }
-        let c = cards[i]
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        c.thumb.contents = img
-        c.thumb.isHidden = false
-        c.icon.isHidden = true
-        c.well.backgroundColor = nil
-        CATransaction.commit()
     }
 
     /// UI §5: list role, one element per card labelled "{app}, {title}" (+ minimised). Built after the first frame.

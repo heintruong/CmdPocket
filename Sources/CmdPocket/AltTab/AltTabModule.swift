@@ -22,6 +22,7 @@ final class AltTabModule: Module {
     private var appMRU: [pid_t] = []             // regular apps, most recently activated first
     private var icons: [pid_t: CGImage] = [:]    // 96 px; rasterising an app icon cold costs 20–70 ms (PERF.md)
     private var hud: HUD?
+    private var thumbs: Thumbnails?             // cache outlives the HUD, freed on stop
     private var swipe: SwipeTap?
 
     private var started = false   // a stop() before start()'s deferred block runs must keep observers off
@@ -42,9 +43,12 @@ final class AltTabModule: Module {
             let front = ws.frontmostApplication?.processIdentifier
             appMRU = apps.map(\.processIdentifier).filter { $0 == front } + apps.map(\.processIdentifier).filter { $0 != front }
             func app(_ n: Notification) -> NSRunningApplication? { n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication }
+            thumbs = Thumbnails()
+            thumbs!.onImage = { [weak self] id, img in self?.hud?.setThumb(img, id) }
             observers = [
                 nc.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] n in
                     guard let self, let a = app(n), a.activationPolicy == .regular else { return }
+                    if let left = appMRU.first, left != a.processIdentifier { captureFront(of: left) }
                     appMRU.removeAll { $0 == a.processIdentifier }
                     appMRU.insert(a.processIdentifier, at: 0)
                     warmIcons([a])
@@ -74,6 +78,7 @@ final class AltTabModule: Module {
         appMRU = []
         icons = [:]
         hud = nil
+        thumbs = nil
         setSwipe(false)
     }
 
@@ -157,6 +162,7 @@ final class AltTabModule: Module {
             guard isOpen, token == tk else { return }
             if hud == nil {
                 hud = HUD()
+                hud!.cached = { [weak self] in self?.thumbs?.image($0) }
                 hud!.onClick = { [weak self] i in
                     EventTap.shared.endSession()
                     self?.sel = i
@@ -164,6 +170,8 @@ final class AltTabModule: Module {
                 }
             }
             hud!.show(items, selection: sel, t0: t0, on: display?.screen)
+            thumbs?.box = hud!.wellPixels
+            thumbs?.refresh(items, urgent: true)
             appendOffscreen(tk, display: display.map { ($0.index, $0.screens) })
         }
     }
@@ -258,8 +266,16 @@ final class AltTabModule: Module {
                 }
                 hud?.update(items)
                 if swiping { hud?.select(sel) }
+                thumbs?.refresh(extra, urgent: true)
             }
         }
+    }
+
+    /// The app just left: its front windows (≤ 3) as last drawn, so the next switcher opens with them current.
+    private func captureFront(of pid: pid_t) {
+        guard let thumbs else { return }
+        let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        thumbs.refresh(Array(info.lazy.compactMap { Self.item($0, regular: [pid]) }.prefix(3)), urgent: false)
     }
 
     // MARK: icons

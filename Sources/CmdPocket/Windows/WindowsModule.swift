@@ -130,21 +130,23 @@ final class WindowsModule: Module {
         let screen = Geometry.displayIndex(of: front.frame, in: visibles)
         let wins = all.filter { Geometry.displayIndex(of: $0.frame, in: visibles) == screen }
         let keys = wins.map { key($0.w) }, v = visibles[screen]
+        // A window still where the last cascade put it keeps its role (a wide column window looks landscape, a squeezed
+        // cluster window looks portrait, a full-height cluster window at the area's edge looks like an edge column).
+        let remembered = wins.indices.map { i in
+            lastLaid[keys[i]].flatMap { $0.frame.isClose(to: wins[i].frame, tolerance: 3) ? $0.column : nil }
+        }
         // A window the user put against a side edge at full height (⌃⌥←/→, a resized column) is the column on any
         // display — the aspect test alone fails on a wide external screen, where half the screen is landscape. The
         // column stays on that window's side (the frontmost such window decides); right by default.
-        let edges = wins.map { Geometry.edgeColumn($0.frame, in: v) }
+        let edges = wins.indices.map { remembered[$0] == false ? nil : Geometry.edgeColumn(wins[$0].frame, in: v) }
         let side = edges.lazy.compactMap { $0 }.first ?? .right
-        // A window still where the last layout put it keeps its role (a wide column window looks landscape,
-        // a squeezed cluster window looks portrait); others: edge column on `side`, else by their shape.
-        let portrait = wins.indices.map { i in
-            lastLaid[keys[i]].flatMap { $0.frame.isClose(to: wins[i].frame, tolerance: 3) ? $0.column : nil }
-                ?? (edges[i] == side || Geometry.isPortrait(wins[i].frame))
-        }
+        // Others: edge column on `side`, else by their shape.
+        let portrait = wins.indices.map { i in remembered[i] ?? (edges[i] == side || Geometry.isPortrait(wins[i].frame)) }
         // A column the user placed keeps its width; the saved ratio only sizes a column of natural portrait windows.
         let placed = wins.indices.contains { portrait[$0] && edges[$0] == side }
         let ratio = placed ? nil : Settings.d.object(forKey: "windows.cascadeRatio") as? Double
-        let targets = Geometry.cascade(wins.map(\.frame), in: v, backward: backward, ratio: ratio, portrait: portrait, side: side)
+        let targets = Geometry.cascade(wins.map(\.frame), in: v, backward: backward, ratio: ratio, portrait: portrait, side: side,
+                                       minWidth: Settings.cascadeMinWidth, peek: Settings.cascadePeek)
         for (i, x) in wins.enumerated() {
             originals.record(keys[i], current: x.frame)
             settling[keys[i]] = nil
@@ -155,6 +157,8 @@ final class WindowsModule: Module {
         if portrait.contains(true) && portrait.contains(false) {
             goLive(Live(wins: wins.indices.map { Live.Win(w: wins[$0].w, pid: wins[$0].pid, key: keys[$0]) },
                         portrait: portrait, v: v, side: side, backward: backward, ratio: ratio), targets)
+        } else {
+            rememberCluster(wins.map(\.w), keys, targets)
         }
     }
 

@@ -24,6 +24,8 @@ enum Settings {
     static func register() {
         var defaults: [String: Any] = [
             "windows.displayMove": "keepSize",
+            "windows.cascadeMinWidth": 800.0,
+            "windows.cascadePeek": 64.0,
             "altTab.replaceCmdTab": true,
             "altTab.swipe": false,
             "altTab.currentDisplayOnly": false,
@@ -37,6 +39,10 @@ enum Settings {
     static var overrides: [String: String] { d.dictionary(forKey: "hotkeys") as? [String: String] ?? [:] }
     static var bindings: [Action: Hotkey] { HotkeyTable.bindings(overrides: overrides) }
     static func isOn(_ m: ModuleID) -> Bool { d.bool(forKey: m.settingsKey) }
+
+    /// Cascade cluster (SPEC 4.2), clamped to the Settings bounds; read on every cascade/reflow.
+    static var cascadeMinWidth: CGFloat { CGFloat(min(max(d.double(forKey: "windows.cascadeMinWidth"), 400), 2000)) }
+    static var cascadePeek: CGFloat { CGFloat(min(max(d.double(forKey: "windows.cascadePeek"), 24), 200)) }
 }
 
 /// Owns the module instances; on launch and every settings change it starts/stops modules and

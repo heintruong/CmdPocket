@@ -125,7 +125,8 @@ extension WindowsModule {
         let t0 = Self.now
         l.ratio = ratio
         Settings.d.set(ratio, forKey: "windows.cascadeRatio")
-        let targets = Geometry.cascade(l.laid, in: l.v, backward: l.backward, ratio: ratio, portrait: l.portrait, side: l.side)
+        let targets = Geometry.cascade(l.laid, in: l.v, backward: l.backward, ratio: ratio, portrait: l.portrait, side: l.side,
+                                       minWidth: Settings.cascadeMinWidth, peek: Settings.cascadePeek)
         var moved = 0
         for (i, x) in l.wins.enumerated() where !targets[i].isClose(to: l.laid[i], tolerance: 1) {
             settling[x.key] = nil
@@ -157,6 +158,19 @@ extension WindowsModule {
             guard let self, let l, self.live === l, l.gen == g else { return }
             for i in l.wins.indices { if let f = AX.frame(l.wins[i].w) { l.laid[i] = f } }
             self.remember(l)
+        }
+    }
+
+    /// A cascade without a column: every window is remembered as cluster for the next cascade's roles (a full-height
+    /// cluster window at the area's edge would otherwise pass for an edge column), then, once our slides are over, at
+    /// its actual frame (apps round sizes). One AX read per window, once.
+    func rememberCluster(_ ws: [AXUIElement], _ keys: [UInt], _ frames: [CGRect]) {
+        lastLaid = Dictionary(zip(keys, frames.map { ($0, false) }), uniquingKeysWith: { a, _ in a })
+        AX.queue.asyncAfter(deadline: .now() + Geometry.slideDuration + 0.15) { [weak self] in
+            guard let self else { return }
+            for (i, k) in keys.enumerated() where self.lastLaid[k]?.frame == frames[i] {   // not replaced by a newer cascade
+                if let f = AX.frame(ws[i]) { self.lastLaid[k] = (f, false) }
+            }
         }
     }
 

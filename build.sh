@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 
 INSTALL=1
 [ "${1:-}" = "--no-install" ] && INSTALL=0
-VERSION=1.0.4
+VERSION=1.0.5
 BUILD=$(git rev-list --count HEAD 2>/dev/null || echo 0)
 IDENTITY="CmdPocket Self-Signed"
 APP=build/CmdPocket.app

@@ -74,6 +74,11 @@ Lần đầu bật công tắc, macOS yêu cầu cho phép một lần: **Cài �
 mục **"Cho phép chạy nền"** → bật CmdPocket, rồi quay lại bật công tắc. Chế độ này không được nhớ: mỗi lần mở
 app nó tắt; thoát app thì tắt trước khi thoát. Kiểm tra: `pmset -g | grep -i sleepdisabled` (1 = đang giữ).
 
+**Sau mỗi lần cập nhật CmdPocket**, "Gập máy vẫn chạy" cần được cho phép lại (bản tự ký không có Team ID nên macOS
+gắn quyền với đúng bản build cũ). Khi bật công tắc mà menu hiện **"Cho phép / Bật lại trong Cài đặt hệ thống"**:
+bấm vào đó → ở **"Cho phép chạy nền"** tắt CmdPocket rồi bật lại (macOS hỏi mật khẩu quản trị) → quay lại menu bật
+công tắc lần nữa.
+
 Máy vẫn toả nhiệt khi gập — đừng bỏ vào balo.
 
 ## Không thấy icon trên thanh menu?

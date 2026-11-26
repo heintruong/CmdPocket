@@ -48,7 +48,7 @@ Hints/status lines: `.callout`, `.secondary`. Warning lines: `.callout`, `.orang
 │ ┌ ⚠ Cần cấp quyền ───────────────────┐ │ §3, only when something is missing
 │ └────────────────────────────────────┘ │
 │ ┌ ▥ Cửa sổ ──────────────────────────┐ │
-│ │ [↘ Xếp từ trên trái] [↖ Xếp từ dưới phải]
+│ │ [→ Xếp từ trái] [← Xếp từ phải]
 │ │ ⌃⌥[ · ⌃⌥]   ⌃⌥ + mũi tên: chia nửa  │ │
 │ └────────────────────────────────────┘ │
 │ ┌ ⧉ Chuyển cửa sổ ───────────────────┐ │
@@ -87,7 +87,7 @@ capture so the popover is never in the frozen image.
 
 | Card | Normal | Needs permission | Other |
 |---|---|---|---|
-| **Cửa sổ** (`rectangle.split.2x1`) | Two equal-width `.bordered` buttons: `arrow.down.right` + `win.cascadeTL.short`, `arrow.up.left` + `win.cascadeBR.short`; tooltip = full action name + shortcut. Hint line `win.hint` built from bindings. | Buttons disabled; hint replaced by warning `perm.needAX`. | — |
+| **Cửa sổ** (`rectangle.split.2x1`) | Two equal-width `.bordered` buttons: `arrow.right` + `win.cascadeTL.short`, `arrow.left` + `win.cascadeBR.short`; tooltip = full action name + shortcut. Hint line `win.hint` built from bindings. | Buttons disabled; hint replaced by warning `perm.needAX`. | — |
 | **Chuyển cửa sổ** (`rectangle.on.rectangle`) | Status `alttab.status` ("Mở bằng ⌘Tab"/"⌥Tab"). Toggle row `alttab.swipe`. When swipe on: second status line `alttab.swipeOn`. Toggle row `alttab.currentDisplay`. | Status → `perm.needAX`; toggle disabled. | Screen Recording missing (optional for this module): extra `.secondary` line `alttab.noThumbs`. |
 | **Chụp màn hình** (`camera.viewfinder`) | `.borderedProminent` button `cap.button`, current shortcut right-aligned `.secondary`. Row `cap.size` + segmented `Picker` `cap.size.1x` / `cap.size.retina` (same setting as Settings). | Button disabled; warning `perm.needSR` (or `perm.needAX` if that's what's missing; SR wins if both). | — |
 | **Finder** (`scissors`) | Status `finder.status`. If items are currently cut: second line `finder.pending` (count read on popover open). | Status → `perm.needAX`. | — |
@@ -454,8 +454,8 @@ Contrast / Reduce Transparency automatically by using system materials and colou
 | perm.open | Mở Cài đặt | Open Settings |
 | perm.needAX | Cần quyền Trợ năng | Needs Accessibility permission |
 | perm.needSR | Cần quyền Ghi màn hình | Needs Screen Recording permission |
-| win.cascadeTL.short | Xếp từ trên trái | From top left |
-| win.cascadeBR.short | Xếp từ dưới phải | From bottom right |
+| win.cascadeTL.short | Xếp từ trái | From left |
+| win.cascadeBR.short | Xếp từ phải | From right |
 | win.hint | %@ · %@ xếp chồng · %@ + mũi tên: chia nửa | %@ · %@ cascade · %@ + arrows: halves |
 | win.moveMode.title | Khi chuyển sang màn hình khác | When moving to another display |
 | win.moveMode.keep | Giữ nguyên kích thước | Keep size |
@@ -472,7 +472,7 @@ Contrast / Reduce Transparency automatically by using system materials and colou
 | act.bottomLeft / bottomRight | Góc dưới trái / Góc dưới phải | Bottom Left / Bottom Right |
 | act.restore | Khôi phục khung cũ | Restore Previous Frame |
 | act.nextDisplay / prevDisplay | Sang màn hình kế / Sang màn hình trước | Next Display / Previous Display |
-| act.cascadeTL / cascadeBR | Xếp chồng từ trên trái / Xếp chồng từ dưới phải | Cascade from Top Left / Cascade from Bottom Right |
+| act.cascadeTL / cascadeBR | Xếp chồng từ trái / Xếp chồng từ phải | Cascade from Left / Cascade from Right |
 | act.cascadeWider / cascadeNarrower | Cột dọc rộng hơn / Cột dọc hẹp hơn | Wider Portrait Column / Narrower Portrait Column |
 | act.swapUp / swapDown | Đổi chỗ với cửa sổ trên / Đổi chỗ với cửa sổ dưới | Swap with Window Above / Swap with Window Below |
 | act.capture | Chụp vùng màn hình | Capture Area |

@@ -137,7 +137,9 @@ final class MenuBar: NSObject, NSMenuDelegate {
             let i = NSMenuItem()
             i.view = view
             i.toolTip = tip
-            if !(view is MenuRow) { i.isEnabled = false }   // header and notes: skipped by ↑/↓
+            // Header and notes are skipped by ↑/↓. A programmatic open (first launch, capture without permission)
+            // highlights the first enabled row: the missing permission's row in exactly those cases.
+            if !(view is MenuRow) { i.isEnabled = false }
             m.addItem(i)
             if enabled != nil || hidden != nil {
                 let update = {
@@ -169,7 +171,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
         func toggle(_ title: String, _ symbol: String, key: String, enabled: (() -> Bool)? = nil, tip: String? = nil) {
             toggle(title, symbol, get: { Settings.d.bool(forKey: key) }, set: { Settings.d.set($0, forKey: key) }, enabled: enabled, tip: tip)
         }
-        func note(_ text: String, hidden: (() -> Bool)? = nil) { add(MenuNote(text), hidden: hidden) }
+        func note(_ text: String, x: CGFloat = Metrics.textX, hidden: (() -> Bool)? = nil) { add(MenuNote(text, x: x), hidden: hidden) }
         func section(_ id: ModuleID) {
             m.addItem(.separator())
             m.addItem(.sectionHeader(title: id.title))
@@ -177,7 +179,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
 
         // Header + permissions (UI §3): one compact row per missing permission.
         add(MenuHeader())
-        if model.welcome { note(L("Chào bạn! Cấp quyền bên dưới để bắt đầu.", "Welcome! Grant the permissions below to get started.")) }
+        if model.welcome { note(L("Chào bạn! Cấp quyền bên dưới để bắt đầu.", "Welcome! Grant the permissions below to get started."), x: Metrics.lead) }
         let axUsers: [ModuleID] = [.windows, .altTab, .finder, .screenshot]
         action(Copy.needAX, "exclamationmark.triangle.fill", warning: true,
                hidden: { model.accessibility || !axUsers.contains(where: Settings.isOn) },
@@ -228,7 +230,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
         }
         if !ModuleID.allCases.contains(where: Settings.isOn) {
             m.addItem(.separator())
-            note(L("Chưa bật module nào.", "No modules are turned on."))
+            note(L("Chưa bật module nào.", "No modules are turned on."), x: Metrics.lead)
         }
 
         m.addItem(.separator())
@@ -386,14 +388,14 @@ private final class MenuHeader: NSView {
 
 /// One short secondary line, aligned with the row titles; wraps if a translation runs long.
 private final class MenuNote: NSView {
-    init(_ text: String) {
+    init(_ text: String, x: CGFloat) {
         let label = NSTextField(wrappingLabelWithString: text)
         label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         label.textColor = .secondaryLabelColor
-        label.preferredMaxLayoutWidth = Metrics.width - Metrics.textX - Metrics.lead
+        label.preferredMaxLayoutWidth = Metrics.width - x - Metrics.lead
         let h = ceil(label.fittingSize.height)
         super.init(frame: NSRect(x: 0, y: 0, width: Metrics.width, height: h + 6))
-        label.frame = NSRect(x: Metrics.textX, y: 3, width: label.preferredMaxLayoutWidth, height: h)
+        label.frame = NSRect(x: x - 2, y: 3, width: label.preferredMaxLayoutWidth, height: h)
         autoresizingMask = [.width]
         addSubview(label)
     }

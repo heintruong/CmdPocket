@@ -51,6 +51,12 @@ final class KeepAwakeModule: Module {
     /// Crash marker, not a preference: "SleepDisabled is on because of us". Lets the launch check tell our stale
     /// state apart from someone else's `pmset disablesleep 1`.
     private static let staleKey = "keepAwake.lidStale"
+    /// cdhash of the helper binary that was last registered. launchd records the daemon's launch constraint at
+    /// register() time; a rebuilt app ships a different helper binary, which launchd then refuses to spawn
+    /// (EX_CONFIG, "needs LWCR update") until the daemon is registered again. Self-signed builds have no Team ID, so
+    /// the constraint can't be tied to the identity instead.
+    private static let stampKey = "keepAwake.helperStamp"
+    private var retried = false   // one re-register + retry per toggle
 
     /// Re-read the helper status (menu/Settings open, app activation, after each call). Never polled.
     func refreshLid() {
@@ -65,12 +71,13 @@ final class KeepAwakeModule: Module {
     func setLidClosed(_ on: Bool) {
         wanted = on
         failed = false
+        retried = false
         guard Self.signed else { return refreshLid() }
         model.lidError = nil
         // First use: register (status is .notRegistered, or .notFound for a daemon never registered); macOS then asks
         // for approval once in Login Items.
         if on && (service.status == .notRegistered || service.status == .notFound) {
-            do { try service.register() } catch {
+            do { try service.register(); Settings.d.set(Self.helperStamp, forKey: Self.stampKey) } catch {
                 let e = error as NSError
                 Log.write("awake.lid register err=\(e.domain)#\(e.code) \(e.localizedDescription) sm=\(service.status.rawValue)")
                 if service.status != .requiresApproval {   // "needs approval" is reported as an error too: not a failure
@@ -80,6 +87,10 @@ final class KeepAwakeModule: Module {
                 }
             }
         }
+        // Enabled, but registered by another build → launchd won't start this build's helper: register again.
+        if on && service.status == .enabled && Settings.d.string(forKey: Self.stampKey) != Self.helperStamp {
+            reregister("newBuild")
+        }
         if on && service.status == .requiresApproval { return openApproval() }
         guard service.status == .enabled else {
             if !on { model.lidClosed = false }  // helper gone (unregistered → it got SIGTERM and restored sleep)
@@ -87,6 +98,27 @@ final class KeepAwakeModule: Module {
         }
         send(on)
     }
+
+    /// unregister + register, so launchd records this build's helper. Approval normally carries over (same app).
+    private func reregister(_ why: String) {
+        try? service.unregister()
+        do { try service.register() } catch {
+            let e = error as NSError
+            Log.write("awake.lid reregister err=\(e.domain)#\(e.code) \(e.localizedDescription)")
+        }
+        Settings.d.set(Self.helperStamp, forKey: Self.stampKey)
+        Log.write("awake.lid reregister why=\(why) sm=\(service.status.rawValue)")
+    }
+
+    /// cdhash of Contents/MacOS/CmdPocketHelper ("" if unreadable); computed once, on the first lid toggle.
+    static let helperStamp: String = {
+        let url = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/CmdPocketHelper")
+        var code: SecStaticCode?, info: CFDictionary?
+        guard SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess, let code,
+              SecCodeCopySigningInformation(code, [], &info) == errSecSuccess,
+              let hash = (info as? [String: Any])?[kSecCodeInfoUnique as String] as? Data else { return "" }
+        return hash.map { String(format: "%02x", $0) }.joined()
+    }()
 
     func openApproval() {
         SMAppService.openSystemSettingsLoginItems()
@@ -133,6 +165,19 @@ final class KeepAwakeModule: Module {
                 }
                 if !model.lidClosed { dropConnection() }
                 Log.write("awake.lid set=\(on) ok=\(ok)")
+                // launchd couldn't start the helper (stale registration from another build, EX_CONFIG): register
+                // again and retry once. If macOS then wants approval again, the row says so.
+                if !ok && on && !retried {
+                    retried = true
+                    failed = false
+                    reregister("callFailed")
+                    if service.status == .requiresApproval { return openApproval() }
+                    if service.status == .enabled { return send(on) }
+                }
+                if !ok {
+                    model.lidError = L("trình trợ giúp không khởi động được (đã thử đăng ký lại). Tắt rồi bật lại CmdPocket trong Cài đặt hệ thống › Mục đăng nhập › Cho phép chạy nền.",
+                                       "the helper didn't start (re-registered once). Turn CmdPocket off and on again in System Settings › Login Items › Allow in the Background.")
+                }
                 refreshLid()
             }
         }

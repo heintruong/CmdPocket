@@ -105,25 +105,25 @@ let land = CGRect(x: 10, y: 10, width: 800, height: 600)
 func slot(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect { CGRect(x: x, y: y, width: w, height: h) }
 
 @Test func cascadeClusterDiagonal() {
-    // n = 2: w = W − d, h = H − d, d = 64; backward mirrors (frontmost bottom-right, stepping up-left).
-    #expect(Geometry.cascade([land, land], in: V) == [slot(0, 0, 936, 736), slot(64, 64, 936, 736)])
-    #expect(Geometry.cascade([land, land], in: V, backward: true) == [slot(64, 64, 936, 736), slot(0, 0, 936, 736)])
+    // n = 2: w = W − d, h = H − d/2, d = 64 (vertical step 32); backward mirrors (frontmost bottom-right, up-left).
+    #expect(Geometry.cascade([land, land], in: V) == [slot(0, 0, 936, 768), slot(64, 32, 936, 768)])
+    #expect(Geometry.cascade([land, land], in: V, backward: true) == [slot(64, 32, 936, 768), slot(0, 0, 936, 768)])
     let f = Geometry.cascade([land, land, land], in: V)
-    #expect(f == [slot(0, 0, 872, 672), slot(64, 64, 872, 672), slot(128, 128, 872, 672)])
+    #expect(f == [slot(0, 0, 872, 736), slot(64, 32, 872, 736), slot(128, 64, 872, 736)])
     #expect(Geometry.cascade([land, land, land], in: V, backward: true) == f.reversed())
     #expect(f.last!.maxX == V.maxX && f.last!.maxY == V.maxY)
     let six = Geometry.cascade(Array(repeating: land, count: 6), in: V)
-    #expect(six == (0..<6).map { slot(CGFloat($0) * 64, CGFloat($0) * 64, 680, 480) })
+    #expect(six == (0..<6).map { slot(CGFloat($0) * 64, CGFloat($0) * 32, 680, 640) })
     #expect(Geometry.cascade(Array(repeating: land, count: 6), in: V, backward: true) == six.reversed())
-    // The peek setting is the step.
-    #expect(Geometry.cascade([land, land], in: V, peek: 100) == [slot(0, 0, 900, 700), slot(100, 100, 900, 700)])
-    #expect(Geometry.cascade([land, land], in: P) == [slot(0, 25, 1376, 741), slot(64, 89, 1376, 741)])
+    // The peek setting is the horizontal step, half of it the vertical one.
+    #expect(Geometry.cascade([land, land], in: V, peek: 100) == [slot(0, 0, 900, 750), slot(100, 50, 900, 750)])
+    #expect(Geometry.cascade([land, land], in: P) == [slot(0, 25, 1376, 773), slot(64, 57, 1376, 773)])
 }
 
 @Test func cascadeClusterFloor() {
-    // 6 windows, d = 200 would leave 0 pt of height: d shrinks evenly to (800 − 240) / 5 = 112, h = 240.
+    // 6 windows, d = 200: dx would leave 0 pt of width → (1000 − 240) / 5 = 152 (w = 240); dy = d/2 = 100 fits (h = 300).
     let f = Geometry.cascade(Array(repeating: land, count: 6), in: V, peek: 200)
-    #expect(f == (0..<6).map { slot(CGFloat($0) * 112, CGFloat($0) * 112, 440, 240) })
+    #expect(f == (0..<6).map { slot(CGFloat($0) * 152, CGFloat($0) * 100, 240, 300) })
     #expect(f.allSatisfy { V.contains($0) })
     // An area smaller than the floor: d = 0, every window fills it.
     let tiny = CGRect(x: 0, y: 0, width: 200, height: 200)
@@ -150,23 +150,24 @@ func permutations(_ a: [Int]) -> [[Int]] {
     a.count <= 1 ? [a] : a.indices.flatMap { i in permutations(Array(a[..<i] + a[(i + 1)...])).map { [a[i]] + $0 } }
 }
 
-/// Every window keeps ≥ d × d uncovered in every z-order (any click sequence), forward and backward.
-func expectPatches(_ rects: [CGRect], _ d: CGFloat) {
+/// Every window keeps ≥ dx × dy uncovered in every z-order (any click sequence), forward and backward.
+func expectPatches(_ rects: [CGRect], _ dx: CGFloat, _ dy: CGFloat) {
     for z in permutations(Array(rects.indices)) {
-        for j in rects.indices { #expect(uncovered(j, rects, z: z) >= d * d - 0.01) }
+        for j in rects.indices { #expect(uncovered(j, rects, z: z) >= dx * dy - 0.01) }
     }
 }
 
 @Test(arguments: 2...5) func clusterPatchInEveryZOrder(n: Int) {
     for backward in [false, true] {
-        expectPatches(Geometry.cascade(Array(repeating: land, count: n), in: V, backward: backward), 64)
-        expectPatches(Geometry.cascade(Array(repeating: land, count: n), in: L, backward: backward), 64)
+        expectPatches(Geometry.cascade(Array(repeating: land, count: n), in: V, backward: backward), 64, 32)
+        expectPatches(Geometry.cascade(Array(repeating: land, count: n), in: L, backward: backward), 64, 32)
         // Beside a right ratio column: the cluster rects only.
         let p = CGRect(x: 0, y: 0, width: 300, height: 600)
         let f = Geometry.cascade([p] + Array(repeating: land, count: n), in: V, backward: backward, ratio: 0.3)
-        expectPatches(Array(f.dropFirst()), 64)
+        expectPatches(Array(f.dropFirst()), 64, 32)
     }
-    expectPatches(Geometry.cascade(Array(repeating: land, count: n), in: V, peek: 200), Geometry.clusterLayout(n: n, area: V.size, peek: 200).step)
+    let big = Geometry.clusterLayout(n: n, area: V.size, peek: 200)
+    expectPatches(Geometry.cascade(Array(repeating: land, count: n), in: V, peek: 200), big.dx, big.dy)
 }
 
 @Test func cascadeOnNegativeOriginDisplay() {
@@ -174,7 +175,7 @@ func expectPatches(_ rects: [CGRect], _ d: CGFloat) {
         for backward in [false, true] {
             let f = Geometry.cascade(Array(repeating: land, count: n), in: L, backward: backward)
             let g = CGFloat(n - 1) * 64
-            #expect(f.allSatisfy { L.contains($0) && $0.size == CGSize(width: 1920 - g, height: 1055 - g) })
+            #expect(f.allSatisfy { L.contains($0) && $0.size == CGSize(width: 1920 - g, height: 1055 - g / 2) })
             #expect((backward ? f.last! : f[0]).origin == L.origin && (backward ? f[0] : f.last!).maxX == L.maxX)
         }
     }
@@ -186,7 +187,7 @@ func expectPatches(_ rects: [CGRect], _ d: CGFloat) {
     let f = Geometry.cascade([land, p1, land, p2], in: V)
     #expect(f[1] == CGRect(x: 640, y: 0, width: 360, height: 700))   // frontmost portrait at the right edge, top
     #expect(f[3] == CGRect(x: 400, y: 0, width: 240, height: 500))   // next one to its left, size kept
-    #expect(f[0] == slot(0, 0, 336, 736) && f[2] == slot(64, 64, 336, 736))   // cluster in the 400 pt left of the strip
+    #expect(f[0] == slot(0, 0, 336, 768) && f[2] == slot(64, 32, 336, 768))   // cluster in the 400 pt left of the strip
     let b = Geometry.cascade([land, p1, land, p2], in: V, backward: true)
     #expect(b[0] == f[2] && b[2] == f[0] && b[1] == f[1])
     // one landscape + portrait → landscape fills the remaining area
@@ -195,10 +196,10 @@ func expectPatches(_ rects: [CGRect], _ d: CGFloat) {
 
 @Test func cascadeAllPortraitIsNormal() {
     let p = CGRect(x: 0, y: 0, width: 300, height: 600)
-    #expect(Geometry.cascade([p, p], in: V) == [slot(0, 0, 936, 736), slot(64, 64, 936, 736)])
+    #expect(Geometry.cascade([p, p], in: V) == [slot(0, 0, 936, 768), slot(64, 32, 936, 768)])
     // slightly tall (h = 1.125 w) is still landscape
     let sq = CGRect(x: 0, y: 0, width: 400, height: 450)
-    #expect(Geometry.cascade([land, sq], in: V)[1] == slot(64, 64, 936, 736))
+    #expect(Geometry.cascade([land, sq], in: V)[1] == slot(64, 32, 936, 768))
 }
 
 // MARK: Portrait column ratio (SPEC 4.5)
@@ -208,7 +209,7 @@ func expectPatches(_ rects: [CGRect], _ d: CGFloat) {
     let f = Geometry.cascade([land, p, land, land], in: V, ratio: 0.3)
     #expect(near(f[1], CGRect(x: 700, y: 0, width: 300, height: 800)))     // fills the column, full height
     // cluster in the 700 pt left of a right column
-    #expect(f[0] == slot(0, 0, 572, 672) && f[2] == slot(64, 64, 572, 672) && f[3] == slot(128, 128, 572, 672))
+    #expect(f[0] == slot(0, 0, 572, 736) && f[2] == slot(64, 32, 572, 736) && f[3] == slot(128, 64, 572, 736))
     // backward keeps the column, mirrors the cluster
     let b = Geometry.cascade([land, p, land, land], in: V, backward: true, ratio: 0.3)
     #expect(near(b[1], f[1]) && near(b[0], f[3]) && near(b[3], f[0]))
@@ -227,7 +228,7 @@ func expectPatches(_ rects: [CGRect], _ d: CGFloat) {
     let f = Geometry.cascade([p1, land, p2, land], in: V, ratio: 0.4)
     #expect(near(f[0], CGRect(x: 800, y: 0, width: 200, height: 800)))     // frontmost portrait rightmost
     #expect(near(f[2], CGRect(x: 600, y: 0, width: 200, height: 800)))
-    #expect(near(f[1], slot(0, 0, 536, 736)) && near(f[3], slot(64, 64, 536, 736)))
+    #expect(near(f[1], slot(0, 0, 536, 768)) && near(f[3], slot(64, 32, 536, 768)))
 }
 
 @Test func columnRatioIgnoredWithoutColumn() {
@@ -317,7 +318,7 @@ func expectPatches(_ rects: [CGRect], _ d: CGFloat) {
     let out = Geometry.cascade([others[0], col, others[1]], in: L, portrait: [false, true, false], side: .right)
     #expect(out[1] == col)                                            // natural width: the half stays a half
     let area = CGRect(x: L.minX, y: L.minY, width: L.width / 2, height: L.height)
-    #expect(out[0] == slot(area.minX, area.minY, 896, 991) && out[2] == slot(area.minX + 64, area.minY + 64, 896, 991))
+    #expect(out[0] == slot(area.minX, area.minY, 896, 1023) && out[2] == slot(area.minX + 64, area.minY + 32, 896, 1023))
     #expect(out[2].maxX == area.maxX && out[2].maxY == area.maxY)
     #expect(out.allSatisfy { L.contains($0) })
 }
@@ -334,7 +335,7 @@ func expectPatches(_ rects: [CGRect], _ d: CGFloat) {
     #expect(r[1].minX == A.minX + A.width * 0.3)
     // Cluster right of a left ratio column, backward: frontmost bottom-right, the next one step up-left.
     let b = Geometry.cascade([col, land, land], in: A, backward: true, ratio: 0.3, portrait: [true, false, false], side: .left)
-    #expect(abs(b[1].maxX - A.maxX) < 0.01 && b[1].maxY == A.maxY && b[2].minX == b[1].minX - 64 && b[2].minY == b[1].minY - 64)
+    #expect(abs(b[1].maxX - A.maxX) < 0.01 && b[1].maxY == A.maxY && b[2].minX == b[1].minX - 64 && b[2].minY == b[1].minY - 32)
     #expect(abs(b[2].minX - (A.minX + A.width * 0.3)) < 0.01 && b[2].minY == A.minY)
-    expectPatches(Array(b.dropFirst()), 64)
+    expectPatches(Array(b.dropFirst()), 64, 32)
 }

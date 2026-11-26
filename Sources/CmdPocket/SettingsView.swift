@@ -521,7 +521,7 @@ struct KeepAwakeControls: View {
                 .font(.callout).foregroundStyle(.secondary)
             allow
         case .error:
-            Text(verbatim: model.lidError.map { L("Không cài được trình trợ giúp: ", "Couldn't install the helper: ") + $0 }
+            Text(verbatim: model.lidError.map { L("Không bật được: ", "Couldn't turn on: ") + $0 }
                  ?? L("Không bật được. Trình trợ giúp không phản hồi.", "Couldn't turn on. The helper didn't respond."))
                 .font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
             Button(L("Thử lại", "Try Again")) { ka.retryLid() }.buttonStyle(.bordered)

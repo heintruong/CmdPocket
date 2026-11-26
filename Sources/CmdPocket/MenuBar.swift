@@ -225,7 +225,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
                    tip: L("macOS cần bạn cho phép trình trợ giúp của CmdPocket một lần.", "macOS needs you to allow CmdPocket's helper once."),
                    ka.openApproval)
             note(L("Đang chờ bạn cho phép…", "Waiting for your approval…"), hidden: { model.lidState != .pending })
-            note(L("Không bật được. Trình trợ giúp không phản hồi.", "Couldn't turn on. The helper didn't respond."), hidden: { model.lidState != .error })
+            note(L("Không bật được trình trợ giúp — chi tiết trong Cài đặt › Giữ máy thức.", "Couldn't start the helper — details in Settings › Keep Awake."), hidden: { model.lidState != .error })
             note(L("Bản build chưa ký: không dùng được.", "Unsigned build: not available."), hidden: { model.lidState != .unavailable })
         }
         if !ModuleID.allCases.contains(where: Settings.isOn) {

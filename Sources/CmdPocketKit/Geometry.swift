@@ -122,11 +122,11 @@ public enum Geometry {
             if let i = cascading.first { out[i] = area }
             return out
         }
-        let (size, d) = clusterLayout(n: n, area: area.size, peek: peek)
+        let (size, dx, dy) = clusterLayout(n: n, area: area.size, peek: peek)
         for (k, i) in cascading.enumerated() {
-            let o = CGFloat(k) * d
-            let p = backward ? CGPoint(x: area.maxX - size.width - o, y: area.maxY - size.height - o)
-                             : CGPoint(x: area.minX + o, y: area.minY + o)
+            let ox = CGFloat(k) * dx, oy = CGFloat(k) * dy
+            let p = backward ? CGPoint(x: area.maxX - size.width - ox, y: area.maxY - size.height - oy)
+                             : CGPoint(x: area.minX + ox, y: area.minY + oy)
             out[i] = CGRect(origin: p, size: size)
         }
         return out
@@ -135,14 +135,16 @@ public enum Geometry {
     /// Below this a cluster window is too small to use (SPEC 4.2).
     public static let clusterMinSide: CGFloat = 240
 
-    /// Size and diagonal step of `n` ≥ 2 cluster windows in an area W × H (SPEC 4.2): w = W − (n−1)·d, h = H − (n−1)·d.
-    /// Each window j keeps a d × d patch no other window covers in any z-order: x ∈ [(j−1)d + w, jd + w] is right of every
-    /// window in front of it, y ∈ [jd, (j+1)d) above every window behind it. Degenerate guard: if w or h would drop below
-    /// 240 pt, d shrinks evenly (to 0 at worst) so every window keeps ≥ 240 pt (or the whole area) and stays inside.
-    public static func clusterLayout(n: Int, area: CGSize, peek: CGFloat) -> (size: CGSize, step: CGFloat) {
+    /// Size and steps of `n` ≥ 2 cluster windows in an area W × H (SPEC 4.2): horizontal step dx = d (the peek setting),
+    /// vertical step dy = d/2 (taller windows): w = W − (n−1)·dx, h = H − (n−1)·dy. Each window j keeps a dx × dy patch no
+    /// other window covers in any z-order: x ∈ [(j−1)dx + w, j·dx + w] is right of every window in front of it,
+    /// y ∈ [j·dy, (j+1)·dy) above every window behind it. Degenerate guard: if w or h would drop below 240 pt, that step
+    /// shrinks (to 0 at worst) so every window keeps ≥ 240 pt (or the whole area) and stays inside.
+    public static func clusterLayout(n: Int, area: CGSize, peek: CGFloat) -> (size: CGSize, dx: CGFloat, dy: CGFloat) {
         let gaps = CGFloat(n - 1)
-        let d = max(0, min(peek, (area.width - clusterMinSide) / gaps, (area.height - clusterMinSide) / gaps))
-        return (CGSize(width: area.width - gaps * d, height: area.height - gaps * d), d)
+        let dx = max(0, min(peek, (area.width - clusterMinSide) / gaps))
+        let dy = max(0, min(peek / 2, (area.height - clusterMinSide) / gaps))
+        return (CGSize(width: area.width - gaps * dx, height: area.height - gaps * dy), dx, dy)
     }
 
     // MARK: Portrait column (SPEC 4.5)

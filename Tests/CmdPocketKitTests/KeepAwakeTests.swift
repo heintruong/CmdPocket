@@ -22,3 +22,13 @@ import Testing
     #expect(LidState.notRegistered.toggleEnabled && LidState.enabled.toggleEnabled && LidState.error.toggleEnabled)
     for s in [LidState.needsApproval, .pending, .busy, .unavailable] { #expect(!s.toggleEnabled) }
 }
+
+@Test func clamshellDecoding() {
+    #expect(Clamshell.stateChangeMessage == 0xE003_4100)
+    #expect(Clamshell.closed(argument: 0b01) && Clamshell.closed(argument: 0b11))
+    #expect(!Clamshell.closed(argument: 0b10) && !Clamshell.closed(argument: 0))
+    #expect(Clamshell.action(closed: true, external: false, slept: false) == .sleepDisplay)
+    #expect(Clamshell.action(closed: true, external: true, slept: false) == .none)       // macOS clamshell mode
+    #expect(Clamshell.action(closed: false, external: false, slept: true) == .wakeDisplay)
+    #expect(Clamshell.action(closed: false, external: true, slept: false) == .none)
+}

@@ -13,6 +13,7 @@ final class KeepAwakeModule: Module {
     func start() {
         #if DEBUG
         if Settings.d.bool(forKey: "keepAwake.debugOn") { setDisplayAwake(true) }  // `-keepAwake.debugOn YES`: test without the UI
+        if Settings.d.bool(forKey: "keepAwake.debugLidWatch") { watchLid(true) }   // clamshell observer without the helper
         #endif
     }
 
@@ -40,6 +41,85 @@ final class KeepAwakeModule: Module {
             Log.write("awake.display on=\(assertion != nil)")
         }
         if model.displayAwake != (assertion != nil) { model.displayAwake = assertion != nil }
+    }
+
+    // MARK: lid watcher — exists only while lid mode is on (event-driven, no polling)
+
+    // SleepDisabled keeps the Mac awake on lid close but leaves the built-in panel lit when no external display is
+    // connected (with one, macOS clamshell mode already turns the built-in panel off). So on close we sleep the display
+    // ourselves and on open we wake it. Display sleep is not persistent state: the system's own lid-open handling, or any
+    // input, wakes it, so there is nothing to undo on lid-mode off, quit or crash. "Keep display on" doesn't stop it:
+    // IORequestIdle is an explicit request (the assertion only blocks the idle timer) and still holds after opening.
+    private var lidPort: IONotificationPortRef?
+    private var lidNotifier: io_object_t = 0
+    private var lidWasClosed = false, sleptDisplay = false
+
+    /// Called on every change of `model.lidClosed`.
+    func watchLid(_ on: Bool) {
+        guard on != (lidPort != nil) else { return }
+        if on {
+            let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+            defer { IOObjectRelease(root) }
+            guard let port = IONotificationPortCreate(kIOMainPortDefault) else { return }
+            IONotificationPortSetDispatchQueue(port, .main)
+            let r = IOServiceAddInterestNotification(port, root, kIOGeneralInterest, { refcon, _, type, arg in
+                guard type == Clamshell.stateChangeMessage, let refcon else { return }
+                Unmanaged<KeepAwakeModule>.fromOpaque(refcon).takeUnretainedValue()
+                    .lidMoved(closed: Clamshell.closed(argument: UInt(bitPattern: arg)))
+            }, Unmanaged.passUnretained(self).toOpaque(), &lidNotifier)
+            guard r == KERN_SUCCESS else { IONotificationPortDestroy(port); return Log.write("awake.lid watch err=\(r)") }
+            lidPort = port
+        } else {
+            IOObjectRelease(lidNotifier)
+            IONotificationPortDestroy(lidPort)
+            lidNotifier = 0; lidPort = nil
+        }
+        lidWasClosed = false; sleptDisplay = false
+        Log.write("awake.lid watch=\(on)")
+    }
+
+    private func lidMoved(closed: Bool) {
+        guard closed != lidWasClosed else { return }  // the message also fires when only AppleClamshellCausesSleep flips
+        lidWasClosed = closed
+        let external = Self.externalDisplay()
+        let action = Clamshell.action(closed: closed, external: external, slept: sleptDisplay)
+        switch action {
+        case .sleepDisplay: sleptDisplay = Self.sleepDisplay()
+        case .wakeDisplay:
+            sleptDisplay = false
+            var id = IOPMAssertionID(0)
+            _ = IOPMAssertionDeclareUserActivity("CmdPocket lid open" as CFString, kIOPMUserActiveLocal, &id)
+        case .none: break
+        }
+        Log.write("awake.lid clamshell \(closed ? "closed" : "open") external=\(external) action=\(action)")
+        guard closed else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {  // one-shot diagnostic: did the built-in panel go dark?
+            let builtin = Self.displays().first { CGDisplayIsBuiltin($0) != 0 }
+            Log.write("awake.lid after-close builtin=\(builtin.map { CGDisplayIsActive($0) != 0 ? "on" : "off" } ?? "gone") asleep=\(CGDisplayIsAsleep(CGMainDisplayID()) != 0)")
+        }
+    }
+
+    private static func displays() -> [CGDirectDisplayID] {
+        var ids = [CGDirectDisplayID](repeating: 0, count: 16), n: UInt32 = 0
+        CGGetOnlineDisplayList(16, &ids, &n)
+        return Array(ids.prefix(Int(n)))
+    }
+
+    private static func externalDisplay() -> Bool { displays().contains { CGDisplayIsBuiltin($0) == 0 } }
+
+    /// `pmset displaysleepnow` without the subprocess: IORequestIdle on IODisplayWrangler (no root needed).
+    private static func sleepDisplay() -> Bool {
+        let w = IORegistryEntryFromPath(kIOMainPortDefault, "IOService:/IOResources/IODisplayWrangler")
+        defer { IOObjectRelease(w) }
+        let r = w == 0 ? KERN_FAILURE : IORegistryEntrySetCFProperty(w, "IORequestIdle" as CFString, kCFBooleanTrue)
+        if r == KERN_SUCCESS { return true }
+        // Fallback: the same request via pmset. Once per lid close, never a hot path.
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/pmset")
+        p.arguments = ["displaysleepnow"]
+        let ok = (try? p.run()) != nil
+        Log.write("awake.lid sleepDisplay err=\(r) pmset=\(ok)")
+        return ok
     }
 
     // MARK: lid closed (root helper over XPC, ARCHITECTURE §9)

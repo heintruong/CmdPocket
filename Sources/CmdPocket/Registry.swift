@@ -102,7 +102,7 @@ final class AppModel: ObservableObject {
     @Published var tapRunning = false
     @Published var welcome = false
     @Published var displayAwake = false { didSet { MenuBar.shared.updateIcon() } }
-    @Published var lidClosed = false { didSet { MenuBar.shared.updateIcon() } }
+    @Published var lidClosed = false { didSet { MenuBar.shared.updateIcon(); ModuleRegistry.shared.keepAwake.watchLid(lidClosed) } }
     @Published var lidState = LidState.notRegistered
     @Published var lidError: String?          // why registering the helper failed (shown in the error row)
 

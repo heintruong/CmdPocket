@@ -130,6 +130,7 @@ final class KeepAwakeModule: Module {
     private let service = SMAppService.daemon(plistName: Helper.plistName)
     private var connection: NSXPCConnection?  // exists only while on or during a call (the helper's crash safety needs it open)
     private var busy = false, failed = false, approvalOpened = false, wanted = false
+    private var verified = false   // one SleepDisabled read-back per switch-on (no loop)
     private var lastStatus: SMAppService.Status?   // a change (e.g. re-allowed in Login Items) clears a stale error
     private var call = 0                      // generation: a late reply or timeout of an older call is ignored
     /// Crash marker, not a preference: "SleepDisabled is on because of us". Lets the launch check tell our stale
@@ -160,6 +161,7 @@ final class KeepAwakeModule: Module {
     func setLidClosed(_ on: Bool) {
         wanted = on
         failed = false
+        if on { verified = false }
         guard Self.signed else { return refreshLid() }
         model.lidError = nil
         // First use: register (status is .notRegistered, or .notFound for a daemon never registered); macOS then asks
@@ -236,6 +238,7 @@ final class KeepAwakeModule: Module {
                 if ok {
                     model.lidClosed = on
                     if on { Settings.d.set(true, forKey: Self.staleKey) } else { Settings.d.removeObject(forKey: Self.staleKey) }
+                    if on && !verified { verifyOn() }
                 }
                 if !model.lidClosed { dropConnection() }
                 Log.write("awake.lid set=\(on) ok=\(ok)")
@@ -252,6 +255,22 @@ final class KeepAwakeModule: Module {
         let proxy = connect().remoteObjectProxyWithErrorHandler { _ in finish(false) } as? HelperProtocol
         proxy?.set(on: on) { finish($0) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { finish(false) }  // first call may launch the helper
+    }
+
+    /// 3 s after a successful "on", read SleepDisabled back (no root) once; if something reset it (e.g. an old instance's
+    /// late "off" during an update, or the helper restarted), send "on" once more. One check per switch-on, no loop.
+    private func verifyOn() {
+        verified = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [self] in
+            guard model.lidClosed, !busy else { return }
+            DispatchQueue.global(qos: .utility).async { [self] in
+                let disabled = Self.sleepDisabled()
+                DispatchQueue.main.async { [self] in
+                    Log.write("awake.lid verify sleepDisabled=\(disabled)")
+                    if !disabled && model.lidClosed && !busy { send(true) }
+                }
+            }
+        }
     }
 
     /// Quit / module off: turn lid mode off, then close the connection. Quit waits for the reply (bounded); if the

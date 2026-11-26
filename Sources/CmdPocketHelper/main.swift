@@ -63,12 +63,22 @@ func releaseIfOwned() {
 }
 
 final class Session: NSObject, HelperProtocol {
+    /// Ownership is per session: "off" releases only the caller's claim and sleep comes back only when no session
+    /// still wants it. Otherwise an old app instance's late quit-time "off" (update/reinstall) could undo the new
+    /// instance's "on".
     func set(on: Bool, reply: @escaping (Bool) -> Void) {
         DispatchQueue.main.async {
-            let ok = setSleepDisabled(on)
-            if ok { restoreFailed = false }
-            if on && ok { owners.insert(ObjectIdentifier(self)) } else if !on && ok { owners.removeAll() }
-            NSLog("CmdPocketHelper: set(on: \(on)) ok=\(ok)")
+            let me = ObjectIdentifier(self)
+            let ok: Bool
+            if on {
+                ok = setSleepDisabled(true)
+                if ok { owners.insert(me); restoreFailed = false }
+            } else {
+                owners.remove(me)
+                ok = owners.isEmpty ? setSleepDisabled(false) : true
+                if ok && owners.isEmpty { restoreFailed = false }
+            }
+            NSLog("CmdPocketHelper: set(on: \(on)) ok=\(ok) owners=\(owners.count)")
             reply(ok)
         }
     }

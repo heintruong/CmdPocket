@@ -257,9 +257,9 @@ clears RestoreStore.
   front-to-back order (layer 0, not ours) → screen = the one holding the frontmost window → per pid,
   `AX.windows(pid)` mapped by `windowID`, keep standard + not minimized + centre on that screen →
   `Geometry.cascade(frames, visible, reverse:)`: portrait (`h > w·1.15`) keep size, right-aligned, top,
-  right-to-left; landscape (the cluster) diagonal, `Geometry.clusterLayout`: same size (W − (n−1)·d) × (H − (n−1)·d/2),
-  steps d (x) and d/2 (y), d = `windows.cascadePeek` read per cascade (a step shrinks if its side would drop below
-  240 pt), n = 1 → full area; forward = frontmost top-left, backward = bottom-right; each window keeps a d × d/2
+  right-to-left; landscape (the cluster) diagonal, `Geometry.clusterLayout`: same size (W − (n−1)·d) × (H − (n−1)·32),
+  steps d (x) and a fixed 32 pt (y), d = `windows.cascadePeek` read per cascade (a step shrinks if its side would drop below
+  240 pt), n = 1 → full area; forward = frontmost top-left, backward = bottom-right; each window keeps a d × 32
   patch uncovered in any z-order. Cascading happens in the area beside the portrait strip; all portrait → treat all as landscape. Every
   cascade remembers each window's role (`lastLaid`) for the next one. Record originals, then slide.
 - **Column split** (SPEC 4.5, `Column.swift`): a cascade with both a column and a cluster becomes the one

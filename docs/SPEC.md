@@ -98,8 +98,8 @@ Nguyên tắc:
 - **Cửa sổ ngang** (phần chồng, lệch chéo): mỗi cửa sổ to nhất có thể nhưng không bao giờ bị che kín, để luôn bấm được
   vào bất kỳ cửa sổ nào. Vùng chồng = phần còn lại bên cạnh cột (hoặc cả vùng hiển thị), rộng W, cao H; n cửa sổ;
   d = **dải lộ ra** (cài đặt, mặc định 64 pt). 1 cửa sổ = chiếm trọn vùng chồng. n ≥ 2: mọi cửa sổ cùng kích thước
-  bước ngang d, bước dọc d/2 (cửa sổ cao hơn): w = W − (n−1)·d, h = H − (n−1)·d/2; cửa sổ thứ i (trước nhất i = 0)
-  ở (x + i·d, y + i·d/2) với ⌃⌥[, đối xứng với ⌃⌥]. Nhờ vậy mỗi cửa sổ luôn còn một ô d × d/2 (mặc định 64 × 32 pt)
+  bước ngang d, bước dọc cố định 32 pt, không theo d (cửa sổ cao hơn): w = W − (n−1)·d, h = H − (n−1)·32; cửa sổ thứ i (trước nhất i = 0)
+  ở (x + i·d, y + i·32) với ⌃⌥[, đối xứng với ⌃⌥]. Nhờ vậy mỗi cửa sổ luôn còn một ô d × 32 pt (mặc định 64 × 32)
   không cửa sổ nào khác che, **dù thứ tự trước/sau thế nào** (bấm vào cửa sổ nào cũng không làm cửa sổ khác bị che
   kín). Chặn suy biến: nếu w hoặc h xuống dưới 240 pt thì bước theo chiều đó co lại (tới 0) để mọi cửa sổ vẫn
   ≥ 240 pt (hoặc bằng cả vùng chồng) và nằm trọn trong vùng chồng.

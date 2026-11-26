@@ -115,15 +115,20 @@ func slot(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect { CG
     let six = Geometry.cascade(Array(repeating: land, count: 6), in: V)
     #expect(six == (0..<6).map { slot(CGFloat($0) * 64, CGFloat($0) * 32, 680, 640) })
     #expect(Geometry.cascade(Array(repeating: land, count: 6), in: V, backward: true) == six.reversed())
-    // The peek setting is the horizontal step, half of it the vertical one.
-    #expect(Geometry.cascade([land, land], in: V, peek: 100) == [slot(0, 0, 900, 750), slot(100, 50, 900, 750)])
+    // The peek setting is the horizontal step; the vertical one stays 32 pt whatever the peek.
+    #expect(Geometry.cascade([land, land], in: V, peek: 100) == [slot(0, 0, 900, 768), slot(100, 32, 900, 768)])
+    #expect(Geometry.cascade([land, land, land], in: V, peek: 48) == [slot(0, 0, 904, 736), slot(48, 32, 904, 736), slot(96, 64, 904, 736)])
+    #expect(Geometry.cascade([land, land, land], in: V, peek: 96) == [slot(0, 0, 808, 736), slot(96, 32, 808, 736), slot(192, 64, 808, 736)])
     #expect(Geometry.cascade([land, land], in: P) == [slot(0, 25, 1376, 773), slot(64, 57, 1376, 773)])
 }
 
 @Test func cascadeClusterFloor() {
-    // 6 windows, d = 200: dx would leave 0 pt of width → (1000 − 240) / 5 = 152 (w = 240); dy = d/2 = 100 fits (h = 300).
+    // 6 windows, d = 200: dx would leave 0 pt of width → (1000 − 240) / 5 = 152 (w = 240); dy = 32 fits (h = 640).
     let f = Geometry.cascade(Array(repeating: land, count: 6), in: V, peek: 200)
-    #expect(f == (0..<6).map { slot(CGFloat($0) * 152, CGFloat($0) * 100, 240, 300) })
+    #expect(f == (0..<6).map { slot(CGFloat($0) * 152, CGFloat($0) * 32, 240, 640) })
+    // A short area: the vertical step shrinks too — 6 windows in 300 pt of height → (300 − 240) / 5 = 12.
+    let short = CGRect(x: 0, y: 0, width: 1000, height: 300)
+    #expect(Geometry.cascade(Array(repeating: land, count: 6), in: short) == (0..<6).map { slot(CGFloat($0) * 64, CGFloat($0) * 12, 680, 240) })
     #expect(f.allSatisfy { V.contains($0) })
     // An area smaller than the floor: d = 0, every window fills it.
     let tiny = CGRect(x: 0, y: 0, width: 200, height: 200)
@@ -168,6 +173,11 @@ func expectPatches(_ rects: [CGRect], _ dx: CGFloat, _ dy: CGFloat) {
     }
     let big = Geometry.clusterLayout(n: n, area: V.size, peek: 200)
     expectPatches(Geometry.cascade(Array(repeating: land, count: n), in: V, peek: 200), big.dx, big.dy)
+    for d: CGFloat in [48, 96] {   // the patch is d × 32 for any peek
+        for backward in [false, true] {
+            expectPatches(Geometry.cascade(Array(repeating: land, count: n), in: V, backward: backward, peek: d), d, 32)
+        }
+    }
 }
 
 @Test func cascadeOnNegativeOriginDisplay() {

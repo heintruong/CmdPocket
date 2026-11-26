@@ -132,18 +132,21 @@ public enum Geometry {
         return out
     }
 
+    /// Vertical cascade step, independent of the peek setting (SPEC 4.2).
+    public static let clusterStepY: CGFloat = 32
+
     /// Below this a cluster window is too small to use (SPEC 4.2).
     public static let clusterMinSide: CGFloat = 240
 
     /// Size and steps of `n` ≥ 2 cluster windows in an area W × H (SPEC 4.2): horizontal step dx = d (the peek setting),
-    /// vertical step dy = d/2 (taller windows): w = W − (n−1)·dx, h = H − (n−1)·dy. Each window j keeps a dx × dy patch no
+    /// vertical step dy = a fixed 32 pt (taller windows): w = W − (n−1)·dx, h = H − (n−1)·dy. Each window j keeps a dx × dy patch no
     /// other window covers in any z-order: x ∈ [(j−1)dx + w, j·dx + w] is right of every window in front of it,
     /// y ∈ [j·dy, (j+1)·dy) above every window behind it. Degenerate guard: if w or h would drop below 240 pt, that step
     /// shrinks (to 0 at worst) so every window keeps ≥ 240 pt (or the whole area) and stays inside.
     public static func clusterLayout(n: Int, area: CGSize, peek: CGFloat) -> (size: CGSize, dx: CGFloat, dy: CGFloat) {
         let gaps = CGFloat(n - 1)
         let dx = max(0, min(peek, (area.width - clusterMinSide) / gaps))
-        let dy = max(0, min(peek / 2, (area.height - clusterMinSide) / gaps))
+        let dy = max(0, min(clusterStepY, (area.height - clusterMinSide) / gaps))
         return (CGSize(width: area.width - gaps * dx, height: area.height - gaps * dy), dx, dy)
     }
 

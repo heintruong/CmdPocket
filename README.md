@@ -77,7 +77,7 @@ app nó tắt; thoát app thì tắt trước khi thoát. Kiểm tra: `pmset -g 
 **Sau mỗi lần cập nhật CmdPocket**, "Gập máy vẫn chạy" cần được cho phép lại (bản tự ký không có Team ID nên macOS
 gắn quyền với đúng bản build cũ). Khi bật công tắc mà menu hiện **"Cho phép / Bật lại trong Cài đặt hệ thống"**:
 bấm vào đó → ở **"Cho phép chạy nền"** tắt CmdPocket rồi bật lại (macOS hỏi mật khẩu quản trị) → quay lại menu bật
-công tắc lần nữa.
+công tắc lần nữa. Nếu vẫn chưa được, thoát CmdPocket rồi mở lại và bật công tắc.
 
 Máy vẫn toả nhiệt khi gập — đừng bỏ vào balo.
 

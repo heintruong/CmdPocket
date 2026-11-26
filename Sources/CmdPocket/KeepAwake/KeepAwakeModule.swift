@@ -47,6 +47,7 @@ final class KeepAwakeModule: Module {
     private let service = SMAppService.daemon(plistName: Helper.plistName)
     private var connection: NSXPCConnection?  // exists only while on or during a call (the helper's crash safety needs it open)
     private var busy = false, failed = false, approvalOpened = false, wanted = false
+    private var lastStatus: SMAppService.Status?   // a change (e.g. re-allowed in Login Items) clears a stale error
     private var call = 0                      // generation: a late reply or timeout of an older call is ignored
     /// Crash marker, not a preference: "SleepDisabled is on because of us". Lets the launch check tell our stale
     /// state apart from someone else's `pmset disablesleep 1`.
@@ -58,7 +59,12 @@ final class KeepAwakeModule: Module {
 
     /// Re-read the helper status (menu/Settings open, app activation, after each call). Never polled.
     func refreshLid() {
-        let status = Self.signed ? HelperStatus(rawValue: service.status.rawValue) ?? .notFound : .notFound
+        let sm = service.status
+        if sm != lastStatus {   // the user changed something in Login Items: the old error no longer applies
+            if lastStatus != nil, !busy { failed = false; model.lidError = nil }
+            lastStatus = sm
+        }
+        let status = Self.signed ? HelperStatus(rawValue: sm.rawValue) ?? .notFound : .notFound
         let s = LidState(status: status, signed: Self.signed, busy: busy, failed: failed, approvalOpened: approvalOpened)
         if model.lidState != s {
             model.lidState = s

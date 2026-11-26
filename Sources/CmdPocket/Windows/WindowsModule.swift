@@ -144,19 +144,26 @@ final class WindowsModule: Module {
         let portrait = wins.indices.map { i in remembered[i] ?? (edges[i] == side || Geometry.isPortrait(wins[i].frame)) }
         // A column the user placed keeps its width; the saved ratio only sizes a column of natural portrait windows.
         let placed = wins.indices.contains { portrait[$0] && edges[$0] == side }
-        let ratio = placed ? nil : Settings.d.object(forKey: "windows.cascadeRatio") as? Double
-        let targets = Geometry.cascade(wins.map(\.frame), in: v, backward: backward, ratio: ratio, portrait: portrait, side: side,
-                                       peek: Settings.cascadePeek)
+        var ratio = placed ? nil : Settings.d.object(forKey: "windows.cascadeRatio") as? Double
+        var frames = wins.map(\.frame), targets: [CGRect]
         for (i, x) in wins.enumerated() {
             originals.record(keys[i], current: x.frame)
             settling[keys[i]] = nil
-            slide.run(x.w, key: keys[i], pid: x.pid, from: x.frame, to: targets[i])
+            slide.cancel(keys[i])
         }
+        let hasColumn = portrait.contains(true) && portrait.contains(false)
+        if hasColumn, let r = ratio {     // the saved ratio may be narrower than this column's apps allow (SPEC 4.5)
+            (ratio, targets) = fitColumn(wins.map(\.w), &frames, portrait: portrait, v: v, side: side, backward: backward, ratio: r)
+        } else {
+            targets = Geometry.cascade(frames, in: v, backward: backward, ratio: ratio, portrait: portrait, side: side,
+                                       peek: Settings.cascadePeek)
+        }
+        for (i, x) in wins.enumerated() { slide.run(x.w, key: keys[i], pid: x.pid, from: frames[i], to: targets[i]) }
         Log.write("cascade n=\(wins.count) column=\(portrait.filter { $0 }.count) side=\(side) placed=\(placed) backward=\(backward) r=\(ratio.map { String(format: "%.2f", $0) } ?? "natural") ax_ms=\(ms(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- t0))")
         lastLaid = [:]
-        if portrait.contains(true) && portrait.contains(false) {
+        if hasColumn {
             goLive(Live(wins: wins.indices.map { Live.Win(w: wins[$0].w, pid: wins[$0].pid, key: keys[$0]) },
-                        portrait: portrait, v: v, side: side, backward: backward, ratio: ratio), targets)
+                        portrait: portrait, v: v, side: side, backward: backward), targets)
         } else {
             rememberCluster(wins.map(\.w), keys, targets)
         }

@@ -12,22 +12,19 @@ final class Live {
     let v: CGRect                   // visible frame of the layout's display
     let side: ColumnSide            // edge the column hugs
     let backward: Bool
-    var ratio: Double?
     var laid: [CGRect] = []         // frames we laid out; the actual frames once our slides are over
     var quietUntil: UInt64 = 0      // until then the windows are still moving because of us
     var gen = 0
     var observers: [pid_t: AXObserver] = [:]
     var drag: (index: Int, timer: DispatchSourceTimer)?   // a column window is being resized by the user
 
-    init(wins: [Win], portrait: [Bool], v: CGRect, side: ColumnSide, backward: Bool, ratio: Double?) {
-        (self.wins, self.portrait, self.v, self.side, self.backward, self.ratio) = (wins, portrait, v, side, backward, ratio)
+    init(wins: [Win], portrait: [Bool], v: CGRect, side: ColumnSide, backward: Bool) {
+        (self.wins, self.portrait, self.v, self.side, self.backward) = (wins, portrait, v, side, backward)
     }
 
     var column: [Int] { wins.indices.filter { portrait[$0] } }
-    /// Width of the column as laid out, from its screen edge to its inner edge.
-    var columnWidth: CGFloat {
-        side == .right ? v.maxX - column.map { laid[$0].minX }.min()! : column.map { laid[$0].maxX }.max()! - v.minX
-    }
+    /// Width of the column: its windows stand side by side, so the sum of their widths (wherever they are mid-slide).
+    var columnWidth: CGFloat { column.reduce(0) { $0 + laid[$1].width } }
 }
 
 extension WindowsModule {
@@ -111,22 +108,24 @@ extension WindowsModule {
         reflow(l, ratio: Geometry.columnRatio(fromColumnWidth: column, in: l.v), src: "drag")
     }
 
-    /// ⌃⌥= / ⌃⌥-: one step from the column's current width. No live layout (no column, or it changed) → nothing.
+    /// ⌃⌥= / ⌃⌥-: one step from the column's real width (read now: an app may have refused a width or resized itself).
+    /// No live layout (no column, or it changed) → nothing.
     func stepColumn(wider: Bool) {
         guard let l = live else { return Log.write("cascade.ratio skip reason=noLayout") }
         guard l.drag == nil else { return Log.write("cascade.ratio skip reason=dragging") }
         guard intact(l) else { return endLive("changed") }
+        for i in l.column { if let s = AX.size(l.wins[i].w) { l.laid[i].size = s } }
         reflow(l, ratio: Geometry.stepColumnRatio(Geometry.columnRatio(fromColumnWidth: l.columnWidth, in: l.v), wider: wider),
                src: wider ? "wider" : "narrower")
     }
 
-    /// Column to `ratio`, cluster re-cascaded beside it (size once, slide positions), `ratio` persisted.
-    func reflow(_ l: Live, ratio: Double, src: String) {
+    /// Column to `ratio` as far as its apps allow (`fitColumn`), cluster re-cascaded beside it (size once, slide
+    /// positions), the ratio the column really got persisted.
+    func reflow(_ l: Live, ratio asked: Double, src: String) {
         let t0 = Self.now
-        l.ratio = ratio
+        let (ratio, targets) = fitColumn(l.wins.map(\.w), &l.laid, portrait: l.portrait, v: l.v, side: l.side,
+                                         backward: l.backward, ratio: asked)
         Settings.d.set(ratio, forKey: "windows.cascadeRatio")
-        let targets = Geometry.cascade(l.laid, in: l.v, backward: l.backward, ratio: ratio, portrait: l.portrait, side: l.side,
-                                       peek: Settings.cascadePeek)
         var moved = 0
         for (i, x) in l.wins.enumerated() where !targets[i].isClose(to: l.laid[i], tolerance: 1) {
             settling[x.key] = nil
@@ -134,7 +133,36 @@ extension WindowsModule {
             moved += 1
         }
         laidOut(l, targets)
-        Log.write("cascade.ratio r=\(String(format: "%.3f", ratio)) src=\(src) column_w=\(Int(l.v.width * CGFloat(Geometry.clampColumnRatio(ratio)))) moved=\(moved) ax_ms=\(ms(Self.now &- t0))")
+        Log.write("cascade.ratio r=\(String(format: "%.3f", ratio)) asked=\(String(format: "%.3f", asked)) src=\(src) column_w=\(Int(l.columnWidth)) moved=\(moved) ax_ms=\(ms(Self.now &- t0))")
+    }
+
+    /// SPEC 4.5 clamp: lays `frames` out with `ratio`. Column windows that shrink get their size at once and are read back
+    /// (an app refuses a width below its minimum, as for a mouse drag; no AX attribute exposes it): the ratio widens to
+    /// fit (`Geometry.adoptColumnRatio`), so the cluster goes beside the column's real edge and the stored ratio is never
+    /// narrower than the column. Those windows then take their final frame (a narrower column snaps, nothing to slide
+    /// under); `frames` record it. A ⌃⌥- at the minimum ends up with nothing changed. Growing windows aren't read
+    /// back: a width above an app's maximum is not something a column hits.
+    func fitColumn(_ ws: [AXUIElement], _ frames: inout [CGRect], portrait: [Bool], v: CGRect, side: ColumnSide,
+                   backward: Bool, ratio asked: Double) -> (ratio: Double, targets: [CGRect]) {
+        func lay(_ r: Double) -> [CGRect] {
+            Geometry.cascade(frames, in: v, backward: backward, ratio: r, portrait: portrait, side: side, peek: Settings.cascadePeek)
+        }
+        var t = lay(asked)
+        let shrinking = frames.indices.filter { portrait[$0] && t[$0].width < frames[$0].width - 1 }
+        for i in shrinking {
+            AX.setSize(ws[i], t[i].size)
+            if let s = AX.size(ws[i]) { frames[i].size = s }
+        }
+        let ratio = Geometry.adoptColumnRatio(asked, widths: frames.indices.filter { portrait[$0] }.map {
+            shrinking.contains($0) ? frames[$0].width : t[$0].width
+        }, in: v)
+        if ratio != Geometry.clampColumnRatio(asked) { t = lay(ratio) }
+        for i in shrinking where !frames[i].isClose(to: t[i], tolerance: 1) {
+            if abs(frames[i].width - t[i].width) > 1 { AX.setSize(ws[i], t[i].size) }
+            AX.setPosition(ws[i], t[i].origin)
+            frames[i] = t[i]
+        }
+        return (ratio, t)
     }
 
     /// Lazy liveness: the cluster windows are still where we laid them (3 pt) and the column is on the same display.

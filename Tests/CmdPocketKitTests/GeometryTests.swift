@@ -264,6 +264,38 @@ func expectPatches(_ rects: [CGRect], _ dx: CGFloat, _ dy: CGFloat) {
     #expect(Geometry.stepColumnRatio(0.6, wider: true) == 0.65 && Geometry.stepColumnRatio(0.2, wider: false) == 0.15)
 }
 
+@Test func columnAdoptsRefusedWidth() {
+    // ⌃⌥- asked for 15 % (150 pt) but the app's minimum is 420 pt: the column is 42 %, the cluster beside its real edge.
+    let r = Geometry.adoptColumnRatio(0.15, widths: [420], in: V)
+    #expect(abs(r - 0.42) < 1e-9)
+    let p = CGRect(x: 580, y: 0, width: 420, height: 800)
+    let f = Geometry.cascade([land, p, land], in: V, ratio: r)
+    #expect(near(f[1], CGRect(x: 580, y: 0, width: 420, height: 800)))
+    #expect(max(f[0].maxX, f[2].maxX) <= f[1].minX + 0.01)
+    // At the minimum: the next ⌃⌥- adopts the same ratio (no-op), ⌃⌥= steps from the real width.
+    let current = Geometry.columnRatio(fromColumnWidth: 420, in: V)
+    #expect(Geometry.adoptColumnRatio(Geometry.stepColumnRatio(current, wider: false), widths: [420], in: V) == current)
+    #expect(abs(Geometry.stepColumnRatio(current, wider: true) - 0.52) < 1e-9)
+}
+
+@Test func columnAdoptsWidestOfSeveral() {
+    // Two column windows asked for 150 pt each; one refuses below 240 → both get 240 (equal split), the cluster moves aside.
+    let r = Geometry.adoptColumnRatio(0.3, widths: [150, 240], in: V)
+    #expect(abs(r - 0.48) < 1e-9)
+    let p = CGRect(x: 0, y: 0, width: 300, height: 700)
+    let f = Geometry.cascade([p, land, p, land], in: V, ratio: r)
+    #expect(near(f[0], CGRect(x: 760, y: 0, width: 240, height: 800)) && near(f[2], CGRect(x: 520, y: 0, width: 240, height: 800)))
+    #expect(max(f[1].maxX, f[3].maxX) <= 520.01)
+}
+
+@Test func columnAdoptKeepsRequestWhenTaken() {
+    #expect(Geometry.adoptColumnRatio(0.3, widths: [300], in: V) == 0.3)
+    #expect(Geometry.adoptColumnRatio(0.3, widths: [301], in: V) == 0.3)        // rounding slack
+    #expect(Geometry.adoptColumnRatio(0.3, widths: [290], in: V) == 0.3)        // narrower than asked: keep the request
+    #expect(Geometry.adoptColumnRatio(0.05, widths: [100], in: V) == 0.15)      // clamped request
+    #expect(Geometry.adoptColumnRatio(0.3, widths: [900], in: V) == 0.65)       // capped
+}
+
 // MARK: Swap
 
 @Test func swapNeighboursByScreenPosition() {
@@ -293,6 +325,13 @@ func expectPatches(_ rects: [CGRect], _ dx: CGFloat, _ dy: CGFloat) {
 }
 
 // MARK: Slide
+
+@Test func slideFrameAnimatesSize() {
+    let a = CGRect(x: 0, y: 0, width: 600, height: 400), b = CGRect(x: 100, y: 0, width: 400, height: 400)
+    #expect(Geometry.slideFrame(from: a, to: b, elapsed: 0) == a)
+    #expect(Geometry.slideFrame(from: a, to: b, elapsed: 0.1) == CGRect(x: 88, y: 0, width: 425, height: 400))  // k = 0.875
+    #expect(Geometry.slideFrame(from: a, to: b, elapsed: 0.3) == b)
+}
 
 @Test func slideEasing() {
     #expect(Geometry.slideFrameCount == 12)

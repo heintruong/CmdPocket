@@ -185,6 +185,18 @@ public enum Geometry {
         clampColumnRatio(r + (wider ? columnRatioStep : -columnRatioStep))
     }
 
+    /// The ratio the column really gets once its windows answered a resize to `ratio` (SPEC 4.5). An app refuses a width
+    /// below its own minimum, as it does for a mouse drag, and none exposes that minimum via AX, so `widths` are the column
+    /// windows' widths read back after the set. The equal split widens to the widest of them (1 pt slack: apps round sizes),
+    /// so the stored ratio is never narrower than the column is and the cluster laid out with it never overlaps the column.
+    /// `ratio` (clamped) when every window took its share; the same as before a ⌃⌥- at the minimum (a no-op).
+    // ponytail: capped at the 65 % bound like any ratio; a column window whose minimum is wider than that overlaps the cluster.
+    public static func adoptColumnRatio(_ ratio: Double, widths: [CGFloat], in v: CGRect) -> Double {
+        let r = clampColumnRatio(ratio), n = CGFloat(max(widths.count, 1))
+        let share = v.width * CGFloat(r) / n, widest = widths.max() ?? 0
+        return widest > share + 1 ? columnRatio(fromColumnWidth: widest * n, in: v) : r
+    }
+
     // MARK: Swap (SPEC 4.4)
 
     /// Index in `others` of the window just above (`up`) or below `focused` in its stack, or nil.
@@ -224,6 +236,14 @@ public enum Geometry {
     public static func slidePosition(from a: CGPoint, to b: CGPoint, elapsed: Double) -> CGPoint {
         let k = CGFloat(easeOutCubic(elapsed / slideDuration))
         return CGPoint(x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k)
+    }
+
+    /// Frame `elapsed` seconds into a re-flow that animates sizes too (SPEC 4.5), same easing; whole points (apps round
+    /// sizes anyway); equals `b` once the slide is over.
+    public static func slideFrame(from a: CGRect, to b: CGRect, elapsed: Double) -> CGRect {
+        let k = CGFloat(easeOutCubic(elapsed / slideDuration))
+        func f(_ x: CGFloat, _ y: CGFloat) -> CGFloat { (x + (y - x) * k).rounded() }
+        return CGRect(x: f(a.minX, b.minX), y: f(a.minY, b.minY), width: f(a.width, b.width), height: f(a.height, b.height))
     }
 
     // MARK: Private

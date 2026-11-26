@@ -422,9 +422,10 @@ Rejected (one line): lazy pasteboard promise — keeps the full-res image alive 
 - Lid panel: SleepDisabled keeps the Mac awake but leaves the built-in panel lit on lid close when nothing else is
   connected. While `model.lidClosed` is true (its `didSet` calls `watchLid`), `IOServiceAddInterestNotification`
   (`kIOGeneralInterest` on IOPMrootDomain, port on the main queue) receives `kIOPMMessageClamshellStateChange`
-  (bit 0 = closed; decoding + decision in Kit `Clamshell`). Close, no external display → `IORequestIdle = true` on
-  `IOService:/IOResources/IODisplayWrangler` (what `pmset displaysleepnow` does; no root — fallback: run
-  `/usr/bin/pmset displaysleepnow` once). Open → `IOPMAssertionDeclareUserActivity` wakes it. External display →
+  (bit 0 = closed; decoding + decision in Kit `Clamshell`). Close, no external display → SkyLight
+  `SLSDisplayManagerRequestDisplaysIdle()` (dlsym; what `pmset displaysleepnow` calls; no root — `IORequestIdle` on
+  IODisplayWrangler returns success but has no effect on macOS 27, measured) — fallback: run `/usr/bin/pmset
+  displaysleepnow` once. Open → `IOPMAssertionDeclareUserActivity` wakes it. External display →
   nothing (macOS clamshell mode darkens the built-in panel). Display sleep isn't persistent state (lid open or any
   input wakes it), so lid-mode off / quit / crash have nothing to restore. Logs `awake.lid clamshell closed|open
   external=… action=…` and, 2 s after a close, `awake.lid after-close builtin=on|off|gone asleep=…`.

@@ -49,7 +49,7 @@ final class KeepAwakeModule: Module {
     // connected (with one, macOS clamshell mode already turns the built-in panel off). So on close we sleep the display
     // ourselves and on open we wake it. Display sleep is not persistent state: the system's own lid-open handling, or any
     // input, wakes it, so there is nothing to undo on lid-mode off, quit or crash. "Keep display on" doesn't stop it:
-    // IORequestIdle is an explicit request (the assertion only blocks the idle timer) and still holds after opening.
+    // A display-sleep request is explicit (the assertion only blocks the idle timer) and still holds after opening.
     private var lidPort: IONotificationPortRef?
     private var lidNotifier: io_object_t = 0
     private var lidWasClosed = false, sleptDisplay = false
@@ -107,18 +107,24 @@ final class KeepAwakeModule: Module {
 
     private static func externalDisplay() -> Bool { displays().contains { CGDisplayIsBuiltin($0) == 0 } }
 
-    /// `pmset displaysleepnow` without the subprocess: IORequestIdle on IODisplayWrangler (no root needed).
+    /// `pmset displaysleepnow` without the subprocess. pmset asks the window server
+    /// (SkyLight `SLSDisplayManagerRequestDisplaysIdle`, resolved at runtime, no root); IORequestIdle on
+    /// IODisplayWrangler reports success but does nothing on this macOS (measured: panel stayed on, no
+    /// "Display is turned off" in pmset -g log).
     private static func sleepDisplay() -> Bool {
-        let w = IORegistryEntryFromPath(kIOMainPortDefault, "IOService:/IOResources/IODisplayWrangler")
-        defer { IOObjectRelease(w) }
-        let r = w == 0 ? KERN_FAILURE : IORegistryEntrySetCFProperty(w, "IORequestIdle" as CFString, kCFBooleanTrue)
-        if r == KERN_SUCCESS { return true }
-        // Fallback: the same request via pmset. Once per lid close, never a hot path.
+        typealias Fn = @convention(c) () -> Int32
+        if let h = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY),
+           let sym = dlsym(h, "SLSDisplayManagerRequestDisplaysIdle") {
+            let err = unsafeBitCast(sym, to: Fn.self)()
+            Log.write("awake.lid sleepDisplay sls=\(err)")
+            if err == 0 { return true }
+        }
+        // Fallback: pmset itself. Once per lid close, never a hot path.
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/pmset")
         p.arguments = ["displaysleepnow"]
         let ok = (try? p.run()) != nil
-        Log.write("awake.lid sleepDisplay err=\(r) pmset=\(ok)")
+        Log.write("awake.lid sleepDisplay pmset=\(ok)")
         return ok
     }
 

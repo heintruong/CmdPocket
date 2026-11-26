@@ -216,8 +216,9 @@ Luồng (kiểu bấm-là-kéo, không bao giờ hiện preview sau khi chụp):
     đang bật (sự kiện IOKit, không polling).
   - Cần quyền root → một **privileged helper** cài qua `SMAppService` (người dùng duyệt 1 lần trong System
     Settings), helper chỉ nhận đúng lệnh bật/tắt này, kiểm tra caller là CmdPocket đã ký.
-  - Không nhớ qua lần mở app (mỗi lần mở mặc định tắt). Thoát app → tắt đồng bộ trước khi thoát.
-    App crash khi đang bật → lần mở sau tự tắt.
+  - Thoát app → tắt đồng bộ trước khi thoát. Nếu lúc thoát **sạch** (Thoát, cập nhật/cài lại, đăng xuất) công tắc
+    đang bật → lần mở sau tự bật lại (nếu trình trợ giúp cần cho phép lại thì menu hiện dòng cho phép). App crash khi
+    đang bật → lần mở sau tự tắt và để tắt (chủ sản phẩm chốt 2026-11-26, thay cho "không nhớ qua lần mở app").
   - Cảnh báo trong UI: máy vẫn toả nhiệt khi gập, đừng bỏ vào balo.
 - Hai công tắc độc lập; trạng thái hiện cả trên icon menu bar (biến thể icon khi đang giữ thức).
 

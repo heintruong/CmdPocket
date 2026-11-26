@@ -71,8 +71,8 @@ Mở **Cài đặt hệ thống › Quyền riêng tư & Bảo mật** (hàng "C
 
 Chế độ này cần quyền root nên dùng một trình trợ giúp hệ thống (chỉ nhận lệnh bật/tắt, chỉ nghe CmdPocket đã ký).
 Lần đầu bật công tắc, macOS yêu cầu cho phép một lần: **Cài đặt hệ thống › Cài đặt chung › Mục đăng nhập**,
-mục **"Cho phép chạy nền"** → bật CmdPocket, rồi quay lại bật công tắc. Chế độ này không được nhớ: mỗi lần mở
-app nó tắt; thoát app thì tắt trước khi thoát. Kiểm tra: `pmset -g | grep -i sleepdisabled` (1 = đang giữ).
+mục **"Cho phép chạy nền"** → bật CmdPocket, rồi quay lại bật công tắc. Thoát app thì tắt trước khi thoát; nếu lúc
+thoát (hoặc cập nhật) công tắc đang bật thì lần mở sau tự bật lại. Nếu app bị crash, lần mở sau nó tắt. Kiểm tra: `pmset -g | grep -i sleepdisabled` (1 = đang giữ).
 
 **Sau khi cập nhật CmdPocket**, "Gập máy vẫn chạy" có thể cần được cho phép lại (bản tự ký không có Team ID nên macOS
 có thể gắn quyền với bản build cũ). Khi bật công tắc mà menu hiện **"Cho phép / Bật lại trong Cài đặt hệ thống"**:

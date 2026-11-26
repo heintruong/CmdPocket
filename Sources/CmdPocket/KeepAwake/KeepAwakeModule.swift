@@ -22,8 +22,13 @@ final class KeepAwakeModule: Module {
         lidOff(wait: false)
     }
 
-    /// App quit: same, but wait for the helper's reply (bounded) before the process goes away.
-    func quit() { lidOff(wait: true) }
+    /// App quit (Quit, update/reinstall via SIGTERM, logout): same, but wait for the helper's reply (bounded) before the
+    /// process goes away. Lid mode that was on is remembered for the next launch — only on this clean path: a crash never
+    /// gets here, so after a crash the stale marker restores normal sleep and lid mode stays off.
+    func quit() {
+        if model.lidClosed { Settings.d.set(true, forKey: Self.resumeKey) }
+        lidOff(wait: true)
+    }
     func handle(_ action: Action, event: CGEvent?) {}
 
     // MARK: display awake
@@ -130,6 +135,8 @@ final class KeepAwakeModule: Module {
     /// Crash marker, not a preference: "SleepDisabled is on because of us". Lets the launch check tell our stale
     /// state apart from someone else's `pmset disablesleep 1`.
     private static let staleKey = "keepAwake.lidStale"
+    /// "Lid mode was on when the app quit cleanly": turn it back on at the next launch (read once, then removed).
+    private static let resumeKey = "keepAwake.lidResume"
     /// Self-signed builds have no Team ID, so the launch constraint launchd records when the daemon is approved is tied
     /// to this exact app build: after an update macOS wants the helper approved again (status requiresApproval), or keeps
     /// it "enabled" but refuses to spawn it (EX_CONFIG, "needs LWCR update"). Re-registering does not refresh it; the
@@ -184,14 +191,24 @@ final class KeepAwakeModule: Module {
 
     func retryLid() { setLidClosed(wanted) }
 
-    /// Previous run left lid mode on (helper killed, reboot) → turn it off. Deferred, off the launch path; costs one
-    /// defaults read when there is nothing to clean.
+    /// Launch: a crash left lid mode on (helper killed, reboot) → turn it off; a clean quit with lid mode on → turn it back
+    /// on (if the helper can't start or needs approval, the menu row says so). Deferred, off the launch path; costs two
+    /// defaults reads when there is nothing to do.
     func cleanUpStaleLid() {
-        guard Settings.d.bool(forKey: Self.staleKey) else { return }
+        let resume = Settings.d.bool(forKey: Self.resumeKey) && ModuleRegistry.shared.running.contains(.keepAwake)
+        Settings.d.removeObject(forKey: Self.resumeKey)
+        if resume { Log.write("awake.lid resume") }
+        guard Settings.d.bool(forKey: Self.staleKey) else {
+            if resume { setLidClosed(true) }
+            return
+        }
         DispatchQueue.global(qos: .utility).async {
             let stale = Self.sleepDisabled()
             DispatchQueue.main.async { [self] in
                 Log.write("awake.lid stale=\(stale)")
+                if resume && Self.signed && service.status == .enabled {
+                    return setLidClosed(true)   // was on deliberately: keep it on (the helper re-asserts it)
+                }
                 if !stale {
                     Settings.d.removeObject(forKey: Self.staleKey)
                 } else if Self.signed && service.status == .enabled {
@@ -200,6 +217,7 @@ final class KeepAwakeModule: Module {
                     failed = true
                     refreshLid()
                 }
+                if resume { setLidClosed(true) }
             }
         }
     }

@@ -89,18 +89,17 @@ Nguyên tắc:
 - Một số app không nhận khung ngay lần đầu: đặt lại một lần sau ~30 ms và kiểm tra sau ~75 ms, lệch > 2 pt thì đặt lại.
 
 ### 4.2 Xếp chồng (cascade)
-- ⌃⌥[ : cửa sổ trước nhất sát mép trái, các cửa sổ sau lệch dần sang phải.
-  ⌃⌥] : ngược lại (trước nhất sát mép phải, các cửa sổ sau lệch dần sang trái). Có 2 nút tương ứng trong popover.
+- ⌃⌥[ : cửa sổ trước nhất ở góc trên trái, các cửa sổ sau lệch dần xuống dưới phải.
+  ⌃⌥] : ngược lại (trước nhất ở góc dưới phải, các cửa sổ sau lệch dần lên trên trái). Có 2 nút tương ứng trong popover.
 - Áp dụng cho mọi cửa sổ chuẩn, đang hiện, không thu nhỏ, trên **màn hình chứa cửa sổ trước nhất**,
   theo thứ tự trước → sau.
-- **Cửa sổ ngang** (phần chồng, chỉ lệch ngang): mỗi cửa sổ to nhất có thể nhưng không bao giờ che kín cửa sổ khác,
-  để luôn bấm được vào cửa sổ phía sau. Vùng chồng = phần còn lại bên cạnh cột (hoặc cả vùng hiển thị), rộng W, cao H;
-  n cửa sổ; P = **dải lộ ra** (cài đặt, mặc định 64 pt). 1 cửa sổ = chiếm trọn vùng chồng. n ≥ 2: mọi cửa sổ cao trọn
-  H, rộng w = W − (n−1)·P nhưng không dưới **rộng tối thiểu** = max(cài đặt, mặc định 800 pt; 35 % bề rộng vùng hiển
-  thị của màn hình) (và không quá W); bước lệch = (W − w)/(n−1) (thường = P, nhỏ hơn khi w bị nâng lên). Bước lệch
-  không dưới 24 pt: thiếu thì bề rộng nhường (w = W − (n−1)·24), nhưng w không dưới W/3 — quá mức đó (≈ 29+ cửa sổ
-  trong vùng 1000 pt) dải lộ ra mỏng hơn 24 pt nhưng vẫn > 0 và mọi cửa sổ vẫn nằm trọn trong vùng chồng.
-  Xếp xong, mỗi cửa sổ phía sau lộ một dải rộng đúng một bước lệch.
+- **Cửa sổ ngang** (phần chồng, lệch chéo): mỗi cửa sổ to nhất có thể nhưng không bao giờ bị che kín, để luôn bấm được
+  vào bất kỳ cửa sổ nào. Vùng chồng = phần còn lại bên cạnh cột (hoặc cả vùng hiển thị), rộng W, cao H; n cửa sổ;
+  d = **dải lộ ra** (cài đặt, mặc định 64 pt). 1 cửa sổ = chiếm trọn vùng chồng. n ≥ 2: mọi cửa sổ cùng kích thước
+  w = W − (n−1)·d, h = H − (n−1)·d; cửa sổ thứ i (trước nhất i = 0) ở (x + i·d, y + i·d) với ⌃⌥[, đối xứng với ⌃⌥].
+  Nhờ vậy mỗi cửa sổ luôn còn một ô d × d không cửa sổ nào khác che, **dù thứ tự trước/sau thế nào** (bấm vào cửa sổ
+  nào cũng không làm cửa sổ khác bị che kín). Chặn suy biến: nếu w hoặc h xuống dưới 240 pt thì d co đều lại (tới 0)
+  để mọi cửa sổ vẫn ≥ 240 pt (hoặc bằng cả vùng chồng) và nằm trọn trong vùng chồng.
 - **Cửa sổ dọc** (cao > rộng × 1.15, vd. Android emulator, điện thoại giả lập): **giữ nguyên kích thước**, dời sát
   mép phải, căn trên; nhiều cái thì xếp cạnh nhau từ phải sang trái. Cửa sổ ngang cascade trong phần còn lại.
   Nếu toàn bộ là cửa sổ dọc → cascade bình thường.

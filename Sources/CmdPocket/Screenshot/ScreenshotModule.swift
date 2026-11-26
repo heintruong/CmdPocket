@@ -21,13 +21,13 @@ final class ScreenshotModule: Module {
 
     func handle(_ action: Action, event: CGEvent?) {
         guard overlay == nil, pending == nil else { return }
-        guard CGPreflightScreenCaptureAccess() else { return MenuBar.shared.show() }   // permission card = the guide (UI §7)
+        guard CGPreflightScreenCaptureAccess() else { return MenuBar.shared.show() }   // the menu's permission row = the guide (UI §7)
         let mouse = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }) ?? NSScreen.main else { return }
         if let event {
             capture(screen, t0: event.timestamp)
         } else {
-            // From the popover button: let the closed popover leave the composited frame first (UI §2).
+            // From the menu row (runs after the menu closed): let it leave the composited frame first (UI §2).
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [self] in capture(screen, t0: clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) }
         }
     }

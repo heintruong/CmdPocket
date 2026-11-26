@@ -52,7 +52,7 @@ final class KeepAwakeModule: Module {
     /// state apart from someone else's `pmset disablesleep 1`.
     private static let staleKey = "keepAwake.lidStale"
 
-    /// Re-read the helper status (popover/Settings open, app activation, after each call). Never polled.
+    /// Re-read the helper status (menu/Settings open, app activation, after each call). Never polled.
     func refreshLid() {
         let status = Self.signed ? HelperStatus(rawValue: service.status.rawValue) ?? .notFound : .notFound
         let s = LidState(status: status, signed: Self.signed, busy: busy, failed: failed, approvalOpened: approvalOpened)

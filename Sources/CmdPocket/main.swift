@@ -3,6 +3,9 @@ import CmdPocketKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var sigterm: DispatchSourceSignal?
+    #if DEBUG
+    private var debugMenu: DispatchSourceSignal?
+    #endif
 
     func applicationDidFinishLaunching(_ note: Notification) {
         Settings.register()
@@ -29,6 +32,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         s.setEventHandler { NSApp.terminate(nil) }
         s.resume()
         sigterm = s
+        #if DEBUG
+        signal(SIGUSR1, SIG_IGN)
+        let u = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
+        u.setEventHandler { MenuBar.shared.debugOpen() }
+        u.resume()
+        debugMenu = u
+        // `-debug.appearance NSAppearanceNameAqua|NSAppearanceNameDarkAqua`: check light/dark without touching the system.
+        if let a = Settings.d.string(forKey: "debug.appearance") { NSApp.appearance = NSAppearance(named: .init(a)) }
+        #endif
 
         // Lid-closed mode left on by a previous run (SPEC §8) → off. After ready; no-op unless our marker is set.
         DispatchQueue.main.async { ModuleRegistry.shared.keepAwake.cleanUpStaleLid() }

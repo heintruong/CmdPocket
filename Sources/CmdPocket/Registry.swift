@@ -83,7 +83,7 @@ final class ModuleRegistry {
         running = []
     }
 
-    /// Runs an action from the UI (popover buttons) exactly like the tap would.
+    /// Runs an action from the UI (menu rows) exactly like the tap would.
     func run(_ action: Action) {
         guard running.contains(action.module), let m = modules[action.module] else { return }
         (action.queue == .main ? DispatchQueue.main : AX.queue).async { m.handle(action, event: nil) }
@@ -107,7 +107,7 @@ final class AppModel: ObservableObject {
     @Published var lidError: String?          // why registering the helper failed (shown in the error row)
     @Published var finderCutCount = 0
 
-    /// Re-read permissions (popover open, Settings open, app activation — never polled) and retry the tap.
+    /// Re-read permissions (menu open, Settings open, app activation — never polled) and retry the tap.
     func refreshPermissions() {
         let ax = Permissions.accessibility, sr = Permissions.screenRecording
         if accessibility != ax { accessibility = ax }

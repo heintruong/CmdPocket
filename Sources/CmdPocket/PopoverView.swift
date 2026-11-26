@@ -78,7 +78,9 @@ enum Copy {
     static let axStale = L("Đã bật mà vẫn báo thiếu? Xoá CmdPocket khỏi danh sách (−) rồi thêm lại.",
                            "Already on but still listed as missing? Remove CmdPocket from the list (−), then add it again.")
     static let axWhy = L("Cho phím tắt, chia cửa sổ và Finder.", "For shortcuts, window snapping and Finder.")
+    static let srRelaunch = L("Có thể cần mở lại CmdPocket sau khi cấp.", "You may need to reopen CmdPocket after granting.")
     static let srWhy = L("Cho chụp màn hình và ảnh thu nhỏ cửa sổ.", "For screenshots and window thumbnails.")
+    static let lidWarnShort = L("Vẫn toả nhiệt — đừng bỏ vào balo.", "Still gets warm — keep it out of a bag.")
     static let lidWarn = L("Máy vẫn toả nhiệt khi gập — đừng bỏ vào balo.", "Your Mac still gets warm when closed — don't put it in a bag.")
     static let currentDisplayOnly = L("Chỉ cửa sổ trên màn hình hiện tại", "Only windows on the current display")
     static func switcherTrigger(_ replaceCmdTab: Bool) -> String { replaceCmdTab ? "⌘Tab" : "⌥Tab" }

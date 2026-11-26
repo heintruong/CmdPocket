@@ -120,7 +120,7 @@ final class EventTap {
         guard let app else { return }
         let pid = app.processIdentifier, finder = app.bundleIdentifier == "com.apple.finder"
         state.withLockUnchecked {
-            if pid != getpid() { $0.frontmostPID = pid }  // our popover/settings never count as "the target app"
+            if pid != getpid() { $0.frontmostPID = pid }  // our menu/settings never count as "the target app"
             $0.finderFrontmost = finder
         }
     }

@@ -211,7 +211,8 @@ Idle wakeups: a bare `NSStatusItem` app gets 1 system-driven wakeup per 60 s on 
   but still read 0 wakeups, 0 ms. Footprint with the popover not re-measured (M3 adds no UI beyond one hint line).
   HyperMac (also hooking ⌘X/⌘V in Finder) was running: no doubled toasts, moves or copies seen — our later
   head-inserted tap swallowed ⌘X/⌘V first; HyperMac only sees our posted ⌘C / ⌥⌘V / re-posted keys.
-- M1 column re-flow (SPEC 4.5), measured before choosing the animation. Scratch `bench` (optimised) drives AX directly at
+- M1 column re-flow (SPEC 4.5), measured before choosing the animation. Outcome: size60 shipped briefly (≤ 3 resizing
+  windows), then removed at the owner's request (2026-11-26) — re-flow is size once + slide for every window count. Scratch `bench` (optimised) drives AX directly at
   60 fps, widths W ↔ W − 160 pt, positions fixed (a right column's forward cluster), 6 reps per row, 2 runs (ranges below).
   `tick` = all AX sets of one frame (ms, median / p95 / max); `app CPU` = target process CPU time per animation incl. 300 ms
   after (ms); Chrome's GPU process in brackets. AppKit = scratch empty 900×700 windows. Chrome 158 = one new `about:blank`

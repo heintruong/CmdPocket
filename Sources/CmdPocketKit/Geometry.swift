@@ -238,14 +238,6 @@ public enum Geometry {
         return CGPoint(x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k)
     }
 
-    /// Frame `elapsed` seconds into a re-flow that animates sizes too (SPEC 4.5), same easing; whole points (apps round
-    /// sizes anyway); equals `b` once the slide is over.
-    public static func slideFrame(from a: CGRect, to b: CGRect, elapsed: Double) -> CGRect {
-        let k = CGFloat(easeOutCubic(elapsed / slideDuration))
-        func f(_ x: CGFloat, _ y: CGFloat) -> CGFloat { (x + (y - x) * k).rounded() }
-        return CGRect(x: f(a.minX, b.minX), y: f(a.minY, b.minY), width: f(a.width, b.width), height: f(a.height, b.height))
-    }
-
     // MARK: Private
 
     static func close(_ a: CGRect, _ b: CGRect, _ t: CGFloat) -> Bool {

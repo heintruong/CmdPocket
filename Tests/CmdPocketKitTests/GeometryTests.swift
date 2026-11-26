@@ -326,13 +326,6 @@ func expectPatches(_ rects: [CGRect], _ dx: CGFloat, _ dy: CGFloat) {
 
 // MARK: Slide
 
-@Test func slideFrameAnimatesSize() {
-    let a = CGRect(x: 0, y: 0, width: 600, height: 400), b = CGRect(x: 100, y: 0, width: 400, height: 400)
-    #expect(Geometry.slideFrame(from: a, to: b, elapsed: 0) == a)
-    #expect(Geometry.slideFrame(from: a, to: b, elapsed: 0.1) == CGRect(x: 88, y: 0, width: 425, height: 400))  // k = 0.875
-    #expect(Geometry.slideFrame(from: a, to: b, elapsed: 0.3) == b)
-}
-
 @Test func slideEasing() {
     #expect(Geometry.slideFrameCount == 12)
     #expect(Geometry.easeOutCubic(0) == 0 && Geometry.easeOutCubic(1) == 1)

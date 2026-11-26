@@ -10,7 +10,7 @@ module tắt thì không tốn gì và phím tắt của nó trả lại cho h�
 | Chuyển cửa sổ | ⌘Tab theo từng **cửa sổ** (có ảnh thu nhỏ), tuỳ chọn vuốt 3 ngón trên trackpad. |
 | Finder | ⌘X cắt file, ⌘V chuyển vào thư mục đang mở. |
 | Chụp màn hình | Chọn vùng, chú thích (bút, mũi tên, khung, chữ, làm mờ), ⌘C chép PNG / ⌘S lưu. |
-| Giữ máy thức | Giữ màn hình sáng; giữ máy chạy khi gập nắp (kể cả không cắm màn ngoài). |
+| Giữ máy thức | Giữ màn hình sáng; giữ máy chạy khi gập nắp (kể cả không cắm màn ngoài; gập thì màn tắt, mở thì sáng lại). |
 
 ### Phím tắt mặc định
 
@@ -89,6 +89,13 @@ Thanh menu tự ẩn các icon không đủ chỗ (máy có notch, hoặc quá n
 - Dọn chỗ: giữ ⌘ và kéo icon của app khác ra khỏi thanh menu, hoặc tắt bớt mục trong **Cài đặt hệ thống ›
   Thanh menu** (macOS 26 trở lên; bản cũ hơn: **Trung tâm điều khiển**).
 - Giữ ⌘ và kéo icon CmdPocket tới chỗ muốn — vị trí được nhớ.
+
+## Spotlight/Finder vẫn hiện icon cũ?
+
+macOS lưu đệm icon. Không cần mật khẩu:
+`/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/CmdPocket.app`,
+rồi `rm -rf "$(getconf DARWIN_USER_CACHE_DIR)com.apple.iconservices"; killall iconservicesagent Spotlight Dock`.
+Vẫn chưa đổi: `sudo rm -rf /Library/Caches/com.apple.iconservices.store`, rồi khởi động lại máy.
 
 ## Log chẩn đoán
 

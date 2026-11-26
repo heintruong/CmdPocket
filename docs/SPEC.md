@@ -210,6 +210,10 @@ Luồng (kiểu bấm-là-kéo, không bao giờ hiện preview sau khi chụp):
 - **Chống sleep màn:** công tắc giữ màn hình sáng (power assertion chống idle display sleep). Bật = giữ đến khi
   tắt, không có tuỳ chọn thời hạn (chủ sản phẩm chốt 2026-11-24). Tắt app = nhả assertion.
 - **Gập máy vẫn chạy:** công tắc giữ máy **không ngủ khi gập nắp**, kể cả không cắm màn ngoài (màn hình vẫn tắt).
+  - Gập nắp khi không có màn ngoài → app cho màn hình ngủ (màn tích hợp tắt, máy vẫn chạy); mở nắp → màn sáng lại
+    như trước. Có màn ngoài → macOS tự tắt màn tích hợp (clamshell), app không can thiệp. Đang bật "Giữ màn hình
+    sáng" thì gập nắp vẫn tắt màn tích hợp; mở nắp ra màn tiếp tục được giữ sáng. Chỉ theo dõi nắp khi chế độ này
+    đang bật (sự kiện IOKit, không polling).
   - Cần quyền root → một **privileged helper** cài qua `SMAppService` (người dùng duyệt 1 lần trong System
     Settings), helper chỉ nhận đúng lệnh bật/tắt này, kiểm tra caller là CmdPocket đã ký.
   - Không nhớ qua lần mở app (mỗi lần mở mặc định tắt). Thoát app → tắt đồng bộ trước khi thoát.

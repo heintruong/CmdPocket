@@ -419,6 +419,15 @@ Rejected (one line): lazy pasteboard promise — keeps the full-res image alive 
   First use: `SMAppService.daemon(plistName: "com.heintruong.cmdpocket.helper.plist").register()`;
   status `.requiresApproval` → `SMAppService.openSystemSettingsLoginItems()` + explanation.
   The connection stays open while "on" (the helper's crash safety relies on it). UI warning about heat.
+- Lid panel: SleepDisabled keeps the Mac awake but leaves the built-in panel lit on lid close when nothing else is
+  connected. While `model.lidClosed` is true (its `didSet` calls `watchLid`), `IOServiceAddInterestNotification`
+  (`kIOGeneralInterest` on IOPMrootDomain, port on the main queue) receives `kIOPMMessageClamshellStateChange`
+  (bit 0 = closed; decoding + decision in Kit `Clamshell`). Close, no external display → `IORequestIdle = true` on
+  `IOService:/IOResources/IODisplayWrangler` (what `pmset displaysleepnow` does; no root — fallback: run
+  `/usr/bin/pmset displaysleepnow` once). Open → `IOPMAssertionDeclareUserActivity` wakes it. External display →
+  nothing (macOS clamshell mode darkens the built-in panel). Display sleep isn't persistent state (lid open or any
+  input wakes it), so lid-mode off / quit / crash have nothing to restore. Logs `awake.lid clamshell closed|open
+  external=… action=…` and, 2 s after a close, `awake.lid after-close builtin=on|off|gone asleep=…`.
 - Launch: off the launch path (utility queue, after "ready"), read the setting without root via
   `IOPMCopySystemPowerSettings()` (exported by IOKit, not in public headers → `dlsym`) key
   `"SleepDisabled"`; if true and `SMAppService` status is `.enabled` → connect and send `set(false)`.
@@ -509,8 +518,9 @@ Info.plist: `CFBundleIdentifier com.heintruong.cmdpocket`, `CFBundleExecutable C
 (substituted by build.sh), `LSMinimumSystemVersion 14.0`, `LSUIElement true`,
 `NSHighResolutionCapable true`, `LSApplicationCategoryType public.app-category.utilities`,
 `CFBundleDevelopmentRegion vi`, `CFBundleLocalizations [vi, en]`, `CFBundleAllowMixedLocalizations true`,
-`NSScreenCaptureUsageDescription` (VI text; harmless where the OS ignores it). No icon file in v1
-(saves size); add `AppIcon.icns` later if wanted.
+`NSScreenCaptureUsageDescription` (VI text; harmless where the OS ignores it), `CFBundleIconFile AppIcon`
+(`Contents/Resources/AppIcon.icns`, drawn by `Packaging/make-icon.swift`). No `CFBundleIconName`: that names an
+asset-catalog icon and there is no `Assets.car` (CLT has no `actool`).
 
 ## 11. Startup path (budget < 200 ms)
 

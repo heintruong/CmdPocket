@@ -119,26 +119,21 @@ extension WindowsModule {
                src: wider ? "wider" : "narrower")
     }
 
-    /// Column to `ratio` as far as its apps allow (`fitColumn`), cluster re-cascaded beside it, the ratio the column
-    /// really got persisted. ≤ 3 windows changing size: sizes animate with the positions (the cluster grows/shrinks with
-    /// the column instead of jumping); more: size once, slide positions (4.3). Measured in docs/PERF.md: a size step
-    /// costs the app a relayout, 3 per tick stay under the 16 ms tick on Chrome, 4 don't.
+    /// Column to `ratio` as far as its apps allow (`fitColumn`), cluster re-cascaded beside it (size once, slide
+    /// positions), the ratio the column really got persisted.
     func reflow(_ l: Live, ratio asked: Double, src: String) {
         let t0 = Self.now
         let (ratio, targets) = fitColumn(l.wins.map(\.w), &l.laid, portrait: l.portrait, v: l.v, side: l.side,
                                          backward: l.backward, ratio: asked)
         Settings.d.set(ratio, forKey: "windows.cascadeRatio")
-        let resizing = l.wins.indices.filter {
-            abs(targets[$0].width - l.laid[$0].width) > 1 || abs(targets[$0].height - l.laid[$0].height) > 1
-        }.count
         var moved = 0
         for (i, x) in l.wins.enumerated() where !targets[i].isClose(to: l.laid[i], tolerance: 1) {
             settling[x.key] = nil
-            slide.run(x.w, key: x.key, pid: x.pid, from: l.laid[i], to: targets[i], resize: resizing <= 3)
+            slide.run(x.w, key: x.key, pid: x.pid, from: l.laid[i], to: targets[i])
             moved += 1
         }
         laidOut(l, targets)
-        Log.write("cascade.ratio r=\(String(format: "%.3f", ratio)) asked=\(String(format: "%.3f", asked)) src=\(src) column_w=\(Int(l.columnWidth)) moved=\(moved) resizing=\(resizing) ax_ms=\(ms(Self.now &- t0))")
+        Log.write("cascade.ratio r=\(String(format: "%.3f", ratio)) asked=\(String(format: "%.3f", asked)) src=\(src) column_w=\(Int(l.columnWidth)) moved=\(moved) ax_ms=\(ms(Self.now &- t0))")
     }
 
     /// SPEC 4.5 clamp: lays `frames` out with `ratio`. Column windows that shrink get their size at once and are read back

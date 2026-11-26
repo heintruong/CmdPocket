@@ -23,7 +23,7 @@ module tắt thì không tốn gì và phím tắt của nó trả lại cho h�
 | Góc trên trái / trên phải / dưới trái / dưới phải | ⌃⌥U / ⌃⌥I / ⌃⌥J / ⌃⌥K |
 | Khôi phục khung cũ | ⌃⌥⌫ |
 | Sang màn hình kế / trước | ⌥⌘→ / ⌥⌘← |
-| Xếp chồng từ trái / từ phải | ⌃⌥[ / ⌃⌥] |
+| Xếp chồng từ trên trái / từ dưới phải | ⌃⌥[ / ⌃⌥] |
 | Cột dọc rộng hơn / hẹp hơn (sau khi xếp chồng; hoặc kéo mép cột) | ⌃⌥= / ⌃⌥- |
 | Đổi chỗ với cửa sổ trên / dưới | ⌃⌥⇧↑ / ⌃⌥⇧↓ |
 | Mở trình chuyển cửa sổ | ⌘Tab (hoặc ⌥Tab, chọn trong Cài đặt) |

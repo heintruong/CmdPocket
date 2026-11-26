@@ -126,7 +126,7 @@ extension WindowsModule {
         l.ratio = ratio
         Settings.d.set(ratio, forKey: "windows.cascadeRatio")
         let targets = Geometry.cascade(l.laid, in: l.v, backward: l.backward, ratio: ratio, portrait: l.portrait, side: l.side,
-                                       minWidth: Settings.cascadeMinWidth, peek: Settings.cascadePeek)
+                                       peek: Settings.cascadePeek)
         var moved = 0
         for (i, x) in l.wins.enumerated() where !targets[i].isClose(to: l.laid[i], tolerance: 1) {
             settling[x.key] = nil
@@ -161,9 +161,9 @@ extension WindowsModule {
         }
     }
 
-    /// A cascade without a column: every window is remembered as cluster for the next cascade's roles (a full-height
-    /// cluster window at the area's edge would otherwise pass for an edge column), then, once our slides are over, at
-    /// its actual frame (apps round sizes). One AX read per window, once.
+    /// A cascade without a column: every window is remembered as cluster for the next cascade's roles (diagonal cluster
+    /// windows are never full height, so this is a safety net, not a fix), then, once our slides are over, at its actual
+    /// frame (apps round sizes). One AX read per window, once.
     func rememberCluster(_ ws: [AXUIElement], _ keys: [UInt], _ frames: [CGRect]) {
         lastLaid = Dictionary(zip(keys, frames.map { ($0, false) }), uniquingKeysWith: { a, _ in a })
         AX.queue.asyncAfter(deadline: .now() + Geometry.slideDuration + 0.15) { [weak self] in

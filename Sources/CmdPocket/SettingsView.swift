@@ -156,7 +156,6 @@ private struct ModuleToggle: View {
 private struct WindowsTab: View {
     @AppStorage("module.windows") private var on = true
     @AppStorage("windows.displayMove") private var displayMove = "keepSize"
-    @AppStorage("windows.cascadeMinWidth") private var cascadeMinWidth = 800.0
     @AppStorage("windows.cascadePeek") private var cascadePeek = 64.0
     var body: some View {
         Form {
@@ -172,7 +171,6 @@ private struct WindowsTab: View {
                     HintLine(text: L("Cửa sổ đang chia nửa, góc hoặc phóng to vẫn giữ bố cục đó.", "Halves, corners and maximized windows keep their layout."))
                 }
                 Section {
-                    pointsRow(L("Rộng tối thiểu", "Minimum width"), $cascadeMinWidth, 400...2000, step: 50)
                     pointsRow(L("Dải lộ ra", "Peek strip"), $cascadePeek, 24...200, step: 8)
                 }
                 Section {

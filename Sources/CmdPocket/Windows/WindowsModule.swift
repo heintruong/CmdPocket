@@ -131,7 +131,7 @@ final class WindowsModule: Module {
         let wins = all.filter { Geometry.displayIndex(of: $0.frame, in: visibles) == screen }
         let keys = wins.map { key($0.w) }, v = visibles[screen]
         // A window still where the last cascade put it keeps its role (a wide column window looks landscape, a squeezed
-        // cluster window looks portrait, a full-height cluster window at the area's edge looks like an edge column).
+        // cluster window looks portrait, a lone cluster window filling the area beside a column looks like an edge column).
         let remembered = wins.indices.map { i in
             lastLaid[keys[i]].flatMap { $0.frame.isClose(to: wins[i].frame, tolerance: 3) ? $0.column : nil }
         }
@@ -146,7 +146,7 @@ final class WindowsModule: Module {
         let placed = wins.indices.contains { portrait[$0] && edges[$0] == side }
         let ratio = placed ? nil : Settings.d.object(forKey: "windows.cascadeRatio") as? Double
         let targets = Geometry.cascade(wins.map(\.frame), in: v, backward: backward, ratio: ratio, portrait: portrait, side: side,
-                                       minWidth: Settings.cascadeMinWidth, peek: Settings.cascadePeek)
+                                       peek: Settings.cascadePeek)
         for (i, x) in wins.enumerated() {
             originals.record(keys[i], current: x.frame)
             settling[keys[i]] = nil

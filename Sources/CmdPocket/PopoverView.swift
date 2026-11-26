@@ -55,8 +55,8 @@ extension Action {
         case .restore: return L("Khôi phục khung cũ", "Restore Previous Frame")
         case .nextDisplay: return L("Sang màn hình kế", "Next Display")
         case .prevDisplay: return L("Sang màn hình trước", "Previous Display")
-        case .cascadeForward: return L("Xếp chồng từ trái", "Cascade from Left")
-        case .cascadeBackward: return L("Xếp chồng từ phải", "Cascade from Right")
+        case .cascadeForward: return L("Xếp chồng từ trên trái", "Cascade from Top Left")
+        case .cascadeBackward: return L("Xếp chồng từ dưới phải", "Cascade from Bottom Right")
         case .cascadeWider: return L("Cột dọc rộng hơn", "Wider Portrait Column")
         case .cascadeNarrower: return L("Cột dọc hẹp hơn", "Narrower Portrait Column")
         case .swapUp: return L("Đổi chỗ với cửa sổ trên", "Swap with Window Above")
@@ -277,8 +277,8 @@ struct PopoverView: View {
     private func windowsCard(_ b: [Action: Hotkey]) -> some View {
         Card(module: .windows) {
             HStack {
-                cascadeButton(.cascadeForward, "arrow.right", L("Xếp từ trái", "From left"), b)
-                cascadeButton(.cascadeBackward, "arrow.left", L("Xếp từ phải", "From right"), b)
+                cascadeButton(.cascadeForward, "arrow.down.right", L("Xếp từ trên trái", "From top left"), b)
+                cascadeButton(.cascadeBackward, "arrow.up.left", L("Xếp từ dưới phải", "From bottom right"), b)
             }
             .font(.callout)
             .disabled(!model.accessibility)

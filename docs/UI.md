@@ -161,7 +161,7 @@ the top of Chung, key `general.launchAtLogin`.
 - Section `win.moveMode.title`: radio `Picker` — `win.moveMode.keep` (default) / `win.moveMode.scale`.
   Footer `.secondary`: `win.moveMode.note`.
 - Section with one compact row (cascade cluster horizontal step d; the vertical step is a fixed 32 pt, SPEC 4.2): `win.cascadePeek` (24–200 pt, step 8,
-  default 64) = label, value `"%d pt"` (monospaced digits), small `Stepper`. Read on every cascade.
+  default 32) = label, value `"%d pt"` (monospaced digits), small `Stepper`. Read on every cascade.
 - Footer line `win.reduceMotion.note` (slide is skipped when Reduce Motion is on), then `win.column.note`
   (how to re-split the portrait column, SPEC 4.5).
 - Row button `settings.editShortcuts` → switches to Phím tắt tab.

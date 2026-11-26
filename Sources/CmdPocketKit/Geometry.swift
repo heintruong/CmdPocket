@@ -96,7 +96,7 @@ public enum Geometry {
     /// `clusterLayout`. Forward: frontmost top-left; backward: mirrored (frontmost bottom-right, stepping up-left).
     public static func cascade(_ frames: [CGRect], in v: CGRect, backward: Bool = false,
                                ratio: Double? = nil, portrait: [Bool]? = nil, side: ColumnSide = .right,
-                               peek: CGFloat = 64) -> [CGRect] {
+                               peek: CGFloat = 32) -> [CGRect] {
         let portrait = portrait ?? frames.map(isPortrait)
         let allPortrait = !portrait.contains(false)
         var out = frames

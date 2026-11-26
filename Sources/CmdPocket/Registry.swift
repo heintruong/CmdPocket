@@ -24,7 +24,7 @@ enum Settings {
     static func register() {
         var defaults: [String: Any] = [
             "windows.displayMove": "keepSize",
-            "windows.cascadePeek": 64.0,
+            "windows.cascadePeek": 32.0,
             "altTab.replaceCmdTab": true,
             "altTab.swipe": false,
             "altTab.currentDisplayOnly": false,

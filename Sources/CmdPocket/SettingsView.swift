@@ -159,7 +159,7 @@ private struct ModuleToggle: View {
 private struct WindowsTab: View {
     @AppStorage("module.windows") private var on = true
     @AppStorage("windows.displayMove") private var displayMove = "keepSize"
-    @AppStorage("windows.cascadePeek") private var cascadePeek = 64.0
+    @AppStorage("windows.cascadePeek") private var cascadePeek = 32.0
     var body: some View {
         Form {
             ModuleOnSection(.windows)

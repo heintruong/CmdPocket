@@ -105,7 +105,6 @@ final class AppModel: ObservableObject {
     @Published var lidClosed = false { didSet { MenuBar.shared.updateIcon() } }
     @Published var lidState = LidState.notRegistered
     @Published var lidError: String?          // why registering the helper failed (shown in the error row)
-    @Published var finderCutCount = 0
 
     /// Re-read permissions (menu open, Settings open, app activation — never polled) and retry the tap.
     func refreshPermissions() {
@@ -114,7 +113,6 @@ final class AppModel: ObservableObject {
         if screenRecording != sr { screenRecording = sr }
         if ax && !EventTap.shared.isRunning { ModuleRegistry.shared.apply() }
         if ModuleRegistry.shared.running.contains(.keepAwake) { ModuleRegistry.shared.keepAwake.refreshLid() }
-        if ModuleRegistry.shared.running.contains(.finder) { (ModuleRegistry.shared.modules[.finder] as! FinderModule).refreshPending() }
     }
 
     var keepingAwake: Bool { displayAwake || lidClosed }

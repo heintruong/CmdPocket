@@ -93,10 +93,13 @@ private struct GeneralTab: View {
                 ForEach(ModuleID.allCases, id: \.self) { m in ModuleToggle(module: m) }
             }
             Section(L("Quyền", "Permissions")) {
-                permRow(L("Trợ năng", "Accessibility"), model.accessibility, Copy.axWhy, nil, Permissions.openAccessibility)
+                // Notes moved here from the old popover card: shown while the permission is missing.
+                permRow(L("Trợ năng", "Accessibility"), model.accessibility, Copy.axWhy, model.accessibility ? nil : Copy.axStale,
+                        Permissions.openAccessibility)
                 permRow(L("Ghi màn hình", "Screen Recording"), model.screenRecording, Copy.srWhy,
                         screenshotOn ? nil : L("Không bắt buộc: chỉ dùng cho ảnh thu nhỏ khi chuyển cửa sổ.", "Optional: only used for switcher thumbnails."),
                         Permissions.openScreenRecording)
+                if !model.screenRecording { HintLine(text: Copy.srRelaunch) }
             }
             Section(L("Chẩn đoán", "Diagnostics")) {
                 Toggle(isOn: $log) { Text(verbatim: L("Ghi log chẩn đoán", "Diagnostic logging")) }
@@ -446,5 +449,87 @@ private struct ShortcutsTab: View {
     private func save(_ a: Action, _ value: String?) {
         overrides[a.rawValue] = value
         if overrides.isEmpty { Settings.d.removeObject(forKey: "hotkeys") } else { Settings.d.set(overrides, forKey: "hotkeys") }
+    }
+}
+
+// MARK: small building blocks
+
+/// Label leading, switch trailing (UI §2); a bare `.switch` hugs its label outside a Form.
+struct TrailingSwitch: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack {
+            configuration.label
+            Spacer()
+            Toggle("", isOn: configuration.$isOn).toggleStyle(.switch).labelsHidden()
+        }
+    }
+}
+
+struct WarningLine: View {
+    let text: String
+    var body: some View {
+        Label { Text(verbatim: text) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
+            .font(.callout).foregroundStyle(.orange)
+    }
+}
+
+struct HintLine: View {
+    let text: String
+    var body: some View { Text(verbatim: text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+}
+
+/// The two keep-awake controls of the Settings tab (UI §4.5, §8).
+struct KeepAwakeControls: View {
+    @ObservedObject var model: AppModel
+    var showDescriptions = false
+
+    var body: some View {
+        let ka = ModuleRegistry.shared.keepAwake
+        Toggle(isOn: Binding(get: { model.displayAwake }, set: { ka.setDisplayAwake($0) })) {
+            Text(verbatim: L("Giữ màn hình sáng", "Keep display on"))
+        }
+        .toggleStyle(TrailingSwitch())
+        if showDescriptions { HintLine(text: L("Màn hình không tự tắt khi bạn không dùng máy.", "The display won't sleep while you're idle.")) }
+        HStack {
+            Toggle(isOn: Binding(get: { model.lidClosed }, set: { ka.setLidClosed($0) })) {
+                Text(verbatim: L("Gập máy vẫn chạy", "Run with lid closed"))
+            }
+            .toggleStyle(TrailingSwitch())
+            .disabled(!model.lidState.toggleEnabled)
+            if model.lidState == .busy { ProgressView().controlSize(.small) }
+        }
+        lidStateRow(ka)
+        if showDescriptions {
+            HintLine(text: L("Máy không ngủ khi gập nắp, kể cả không cắm màn ngoài. Tự tắt mỗi lần mở lại CmdPocket.",
+                             "The Mac stays awake with the lid closed, even without an external display. Turns off each time CmdPocket starts."))
+        }
+        Label { Text(verbatim: Copy.lidWarn) } icon: { Image(systemName: "flame.fill") }
+            .font(.callout)
+            .foregroundStyle(model.lidClosed ? Color.orange : Color.secondary)
+    }
+
+    /// Helper states (UI §8); nothing extra when ready.
+    @ViewBuilder private func lidStateRow(_ ka: KeepAwakeModule) -> some View {
+        let allow = Button(L("Cho phép trong Cài đặt hệ thống", "Allow in System Settings")) { ka.openApproval() }.buttonStyle(.bordered)
+        switch model.lidState {
+        case .needsApproval:
+            WarningLine(text: L("macOS cần bạn cho phép trình trợ giúp của CmdPocket một lần.", "macOS needs you to allow CmdPocket's helper once."))
+            allow
+        case .pending:
+            Label { Text(verbatim: L("Đang chờ bạn cho phép trong Cài đặt hệ thống…", "Waiting for your approval in System Settings…")) }
+                icon: { Image(systemName: "hourglass") }
+                .font(.callout).foregroundStyle(.secondary)
+            allow
+        case .error:
+            Text(verbatim: model.lidError.map { L("Không cài được trình trợ giúp: ", "Couldn't install the helper: ") + $0 }
+                 ?? L("Không bật được. Trình trợ giúp không phản hồi.", "Couldn't turn on. The helper didn't respond."))
+                .font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            Button(L("Thử lại", "Try Again")) { ka.retryLid() }.buttonStyle(.bordered)
+        case .unavailable:
+            HintLine(text: L("Bản build ký ad-hoc (chưa có chứng chỉ ký) nên không cài được trình trợ giúp. Chạy scripts/setup-signing-identity.sh rồi build lại.",
+                             "This build is ad-hoc signed (no signing certificate), so the helper can't be installed. Run scripts/setup-signing-identity.sh and rebuild."))
+        case .notRegistered, .enabled, .busy:
+            EmptyView()
+        }
     }
 }

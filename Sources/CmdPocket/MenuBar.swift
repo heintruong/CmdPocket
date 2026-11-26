@@ -106,8 +106,6 @@ final class MenuBar: NSObject, NSMenuDelegate {
         }
     }
 
-    func close() { menu?.cancelTracking() }
-
     fileprivate func refresh() { refreshers.forEach { $0() } }
 
     /// Action row: close the menu first, act on the next main-loop turn.

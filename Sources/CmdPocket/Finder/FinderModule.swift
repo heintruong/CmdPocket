@@ -15,7 +15,6 @@ final class FinderModule: Module {
 
     func stop() {
         AX.queue.async { self.unwatch(); self.cut = nil }
-        AppModel.shared.finderCutCount = 0
     }
 
     func handle(_ action: Action, event: CGEvent?) {
@@ -44,7 +43,7 @@ final class FinderModule: Module {
             cut = FinderCut(before: before, after: pb.changeCount, paths: urls.compactMap { $0.filePathURL?.path })
             guard let cut else { return Log.write("finder cut n=0 cut_ms=\(EventTap.msSince(event))") }
             Log.write("finder cut n=\(cut.count) cut_ms=\(EventTap.msSince(event))")
-            show(pending: cut.count, "scissors", String(format: L("Đã cắt %d mục", "Cut %d items"), cut.count))
+            show("scissors", String(format: L("Đã cắt %d mục", "Cut %d items"), cut.count))
             return
         }
         if watched != nil { settle(final: true) }  // a newer paste ends the old confirmation (e.g. Dừng, then elsewhere)
@@ -94,7 +93,7 @@ final class FinderModule: Module {
         case .moved(let n):
             if mine { cut = nil }
             Log.write("finder moved n=\(n)")
-            show(pending: cut?.count ?? 0, "folder", String(format: L("Đã chuyển %d mục", "Moved %d items"), n))
+            show("folder", String(format: L("Đã chuyển %d mục", "Moved %d items"), n))
         case .partial(let moved, let left):
             // Keep only what's still at the source: the pasteboard is what ⌥⌘V moves.
             if mine {
@@ -104,26 +103,14 @@ final class FinderModule: Module {
                 cut = FinderCut(before: w.changeCount, after: pb.changeCount, paths: left)
             }
             Log.write("finder moved n=\(moved)/\(w.count)")
-            show(pending: cut?.count ?? 0, "folder",
+            show("folder",
                  String(format: L("Đã chuyển %d/%d mục", "Moved %d of %d items"), moved, w.count))
         default:
             Log.write("finder paste unconfirmed n=\(w.count) final=\(final)")  // Dừng / error / timeout: cut kept
         }
     }
 
-    private func show(pending: Int, _ symbol: String, _ text: String) {
-        DispatchQueue.main.async {
-            AppModel.shared.finderCutCount = pending
-            Toast.show(symbol: symbol, text)
-        }
-    }
-
-    /// Popover open: the pending count, dropped if anything else was copied since.
-    func refreshPending() {
-        AX.queue.async {
-            if let c = self.cut, !c.isValid(changeCount: NSPasteboard.general.changeCount) { self.cut = nil }
-            let n = self.cut?.count ?? 0
-            DispatchQueue.main.async { if AppModel.shared.finderCutCount != n { AppModel.shared.finderCutCount = n } }
-        }
+    private func show(_ symbol: String, _ text: String) {
+        DispatchQueue.main.async { Toast.show(symbol: symbol, text) }
     }
 }

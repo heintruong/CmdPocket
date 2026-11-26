@@ -211,6 +211,31 @@ Idle wakeups: a bare `NSStatusItem` app gets 1 system-driven wakeup per 60 s on 
   but still read 0 wakeups, 0 ms. Footprint with the popover not re-measured (M3 adds no UI beyond one hint line).
   HyperMac (also hooking ⌘X/⌘V in Finder) was running: no doubled toasts, moves or copies seen — our later
   head-inserted tap swallowed ⌘X/⌘V first; HyperMac only sees our posted ⌘C / ⌥⌘V / re-posted keys.
+- M1 column re-flow (SPEC 4.5), measured before choosing the animation. Scratch `bench` (optimised) drives AX directly at
+  60 fps, widths W ↔ W − 160 pt, positions fixed (a right column's forward cluster), 6 reps per row, 2 runs (ranges below).
+  `tick` = all AX sets of one frame (ms, median / p95 / max); `app CPU` = target process CPU time per animation incl. 300 ms
+  after (ms); Chrome's GPU process in brackets. AppKit = scratch empty 900×700 windows. Chrome 158 = one new `about:blank`
+  window (1384×821) opened for the test and closed after; n windows are proxied by setting that window n times per frame
+  (±1 pt, so each set is a real resize). `slide` = today (size once, 12 position steps); `size60` = 12 size steps / 200 ms;
+  `size30` = 5 steps / 150 ms; `once` = one size set per window, one burst.
+
+  | Variant | AppKit n=3 | AppKit n=6 | Chrome n=1 | Chrome n=3 | Chrome n=4 | Chrome n=6 |
+  |---|---|---|---|---|---|---|
+  | slide | 0.7 / 5–8 / 9–16; 26 | 0.9 / 9–12 / 14–17; 35–38 | 0.6 / 3–5 / 6; 28–37 [8] | 2–4 / 8–11 / 11–14; 36–50 [12–37] | — | 2–3 / 18 / 24–30; 47–54 [10] |
+  | size60 | 3–4 / 9–10 / 14–20; 50–53 | 4–8 / 12 / 15–21; 64–67 | 2–3 / 5–6 / 7; 67–69 [32] | 5 / 10–11 / 11–15; 79 [22] | 5–6 / 16–18 / 21–26; 93–96 [23–51] | 7 / 17–20 / 21–25; 84–94 [20–23] |
+  | size30 | 5–7 / 12–13 / 13–22; 38–40 | 6–8 / 10–16 / 10–21; 24–44 | 3–4 / 5–8 / 5–10; 35–49 [17–23] | 9 / 11–14 / 13–20; 55–59 [20] | — | 12 / 20–25 / 21–29; 68 [17–21] |
+  | once | 7–9 (burst); 9–11 | 13–14 (max 18); 14–16 | 3–5; 8–12 [6–7] | 10–13; 15–18 [7–8] | — | 21–22 (max 28); 25–29 [8–9] |
+
+  Reading: a size step costs the app a relayout (2–4 ms on Chrome, ~1–2 on AppKit), a position step almost nothing.
+  size60 with ≤ 3 resizing windows stays inside the 16 ms tick (p95 ≤ 11, max ≤ 15–20 on both); 4 Chrome windows already
+  miss it at p95. size30 is no cheaper per tick (bigger steps) and looks steppier; `once` for 6 windows is itself a
+  20+ ms burst. Chosen: size60 for ≤ 3 resizing windows, else size once + slide; a shrinking column snaps first (its
+  width is read back for the minimum), so a growing cluster never slides under it. In app (AppKit, debug-hook build):
+  ⌃⌥= with 3 resizing windows ticks 4.7–14.8 ms (11 ticks), ⌃⌥- (column snaps, 2 cluster windows animate) 2.4–4.3 ms,
+  position-only ticks 0.26–0.45 ms; `cascade.ratio ax_ms` (keypress work before the first tick, incl. the read-back)
+  0.6–12.8 ms. Idle afterwards: 0 ms CPU time in 20 s, top 0.0 %, the same wakeup count as before any action. CPU cost is
+  ~2× today's per re-flow (≈ 50–95 ms of app CPU once per keypress), nothing at idle. Not measured: 3 real Chrome
+  windows (proxy above) and in-app re-flows on Chrome (the bench runs the same AX calls).
 - ⁵ Final (release `build/CmdPocket.app`, all 5 modules, `scripts/perf.sh --popover` then `--no-build --popover`; the Mac in
   normal use, the user typing throughout, so neither idle window is hands-off). Run A (right after `build.sh`): launch median
   97 ms (run 1: 465 ms, fresh binary); the user pressed ⌘Tab 6 times during the idle window, so that window measured

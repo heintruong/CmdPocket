@@ -265,8 +265,14 @@ clears RestoreStore.
 - **Column split** (SPEC 4.5, `Column.swift`): a cascade with both a column and a cluster becomes the one
   `live: Live` (windows, roles, visible frame, laid frames). `Geometry.cascade(…, ratio:, portrait:)` lays it out;
   roles are fixed for the layout (a 65 % column looks landscape) and remembered per window for the next cascade
-  while the window is still where we put it. ⌃⌥= / ⌃⌥- step `Geometry.stepColumnRatio` from the current column
-  width and re-flow (column + cluster via Slide). Edge drag: one `AXObserver` per column app
+  while the window is still where we put it. ⌃⌥= / ⌃⌥- read the column windows' sizes (one AX read each), step
+  `Geometry.stepColumnRatio` from that real width and re-flow. Re-flow (keys, drag settle, and a cascade with the
+  saved ratio) goes through `fitColumn`: no app exposes a minimum size via AX (`AXMinimumSize` & co. answer
+  kAXErrorAttributeUnsupported, checked on AppKit), so column windows that shrink get their size set and read back
+  once, right after the set (never per frame); `Geometry.adoptColumnRatio` widens the equal split to the widest
+  window, the cluster is laid out against that real edge and only that ratio is persisted. Those windows then take
+  their final frame at once; the rest go through Slide, with `resize: true` (size animated with the position) when
+  ≤ 3 windows change size, else size once + slide (cost per step, docs/PERF.md). Edge drag: one `AXObserver` per column app
   (resized/moved/destroyed on the column windows only), source on the **main** run loop (always running, never
   the tap thread); the callback only hops to `AX.queue`. Our own changes are filtered by a quiet window
   (slide + 150 ms), after which the actual frames are read once and become the reference (Terminal rounds
@@ -279,7 +285,8 @@ clears RestoreStore.
 - **Swap**: stack = standard windows on the focused window's screen with size within 3 pt of it;
   `Geometry.stackNeighbor(focused, others, .up/.down)` sorts by (minY, minX) and returns the previous/next
   one. Exchange origins (sizes are equal), slide both, then re-assert focus on the original window.
-- **Slide** (`Slide.swift`): set final size once, then animate position only. One
+- **Slide** (`Slide.swift`): set final size once, then animate position only (`resize: true`, column re-flow only:
+  `Geometry.slideFrame` sets size + position each tick, whole points). One
   `DispatchSourceTimer` on `AX.queue` at 1/60 s (leeway 1 ms) exists only while
   `active: [CGWindowID: Anim]` is non-empty; each tick sets every active window's position from
   `easeOutCubic(elapsed / 0.2 s)` (time-based: slow ticks drop frames, never lengthen the animation).

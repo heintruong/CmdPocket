@@ -133,11 +133,22 @@ Sau khi xếp chồng có cột cửa sổ dọc (4.2), người dùng chỉnh �
   còn ≥ 35 %). Chưa chỉnh lần nào → cửa sổ dọc giữ kích thước gốc như 4.2. Đã có r → cột rộng r × vùng hiển thị,
   cao trọn vùng hiển thị; nhiều cửa sổ dọc thì chia đều bề rộng cột, đứng cạnh nhau (trước nhất sát mép cột).
   Phần chồng ngang xếp chồng trong phần còn lại như 4.2. r được lưu lại và dùng cho các lần xếp chồng sau.
-- **Phím tắt:** ⌃⌥= cột rộng hơn, ⌃⌥- cột hẹp hơn; mỗi lần ±10 % bề rộng vùng hiển thị (tính từ bề rộng cột hiện
-  tại), chặn ở hai đầu. Cột đổi khung, phần chồng xếp lại bằng hiệu ứng trượt (4.3). Đổi được phím như mọi hành động.
+- **Phím tắt:** ⌃⌥= cột rộng hơn, ⌃⌥- cột hẹp hơn; mỗi lần ±10 % bề rộng vùng hiển thị (tính từ bề rộng **thật** của
+  cột lúc bấm), chặn ở hai đầu. Đổi được phím như mọi hành động.
+- **Bề rộng tối thiểu của app:** nhiều app không cho cửa sổ hẹp hơn một mức tối thiểu (y như khi kéo bằng chuột), và
+  macOS không cho biết trước mức đó. Khi cột hẹp lại, CmdPocket đặt bề rộng mới rồi **đọc lại bề rộng thật một lần**:
+  app từ chối → cột lấy bề rộng thật (nhiều cửa sổ dọc: theo cửa sổ có mức tối thiểu rộng nhất, vẫn chia đều), phần
+  chồng xếp sát **mép thật** của cột (không bao giờ đè lên cột, cột không bị đẩy ra ngoài màn hình), r lưu là tỉ lệ
+  thật — không bao giờ hẹp hơn cột thật. ⌃⌥- khi cột đã ở mức tối thiểu → không làm gì (không kêu); ⌃⌥= luôn rộng thêm
+  một bước ngay, tính từ bề rộng thật. Áp dụng như nhau cho phím, kéo mép cột, và lần xếp chồng dùng r đã lưu.
+- **Hiệu ứng khi chia lại** (phím hoặc kéo mép): cột hẹp lại → cột đổi khung ngay, phần chồng nở dần lấp chỗ trống;
+  cột rộng ra → cột và phần chồng cùng chuyển dần, mép giữa đi cùng nhau. Khi ≤ 3 cửa sổ đổi kích thước, kích thước
+  đổi dần cùng vị trí (~0.2 s, ease-out cubic, ~60 khung/giây); nhiều hơn → như 4.3 (kích thước 1 lần, chỉ trượt vị
+  trí), vì mỗi bước đổi kích thước bắt app vẽ lại (đo trong docs/PERF.md: 4 cửa sổ Chrome/khung vượt 16 ms).
+  Giảm chuyển động → đặt thẳng khung cuối.
 - **Kéo mép cột** (cách dùng chính): kéo mép trong của cửa sổ trong cột → trong lúc kéo CmdPocket không làm gì
   (không giành cửa sổ với người dùng); thả chuột và ngừng ~0.18 s → độ lệch bề rộng cửa sổ vừa kéo cộng vào bề rộng
-  cột, ra r, phần chồng xếp lại theo r, r được lưu. Kéo quá mức tối thiểu → sau khi thả cột bật về 15 %.
+  cột, ra r, phần chồng xếp lại theo r, r được lưu. Kéo quá mức tối thiểu → sau khi thả cột bật về 15 % (hoặc mức tối thiểu của app nếu rộng hơn).
   Kéo mép ngoài (cột rời mép màn hình) → lấy bề rộng mới, cột dời lại sát mép.
 - **Bố cục còn "sống"** khi: là lần xếp chồng gần nhất có cột dọc, các cửa sổ chồng ngang còn đúng khung đã xếp
   (sai lệch ≤ 3 pt) và cột còn trên cùng màn hình. Kiểm tra lười, chỉ khi có thao tác trên cột hoặc bấm phím.

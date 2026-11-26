@@ -53,9 +53,8 @@ final class KeepAwakeModule: Module {
     private static let staleKey = "keepAwake.lidStale"
     /// Self-signed builds have no Team ID, so the launch constraint launchd records when the daemon is approved is tied
     /// to this exact app build: after an update macOS wants the helper approved again (status requiresApproval), or keeps
-    /// it "enabled" but refuses to spawn it (EX_CONFIG, "needs LWCR update"). The second case is repaired by
-    /// re-registering (after the unregister completes), which turns it into the first.
-    private var retried = false   // one re-register + retry per toggle
+    /// it "enabled" but refuses to spawn it (EX_CONFIG, "needs LWCR update"). Re-registering does not refresh it; the
+    /// user has to switch CmdPocket off and on under Login Items › Allow in the Background (the error row says so).
 
     /// Re-read the helper status (menu/Settings open, app activation, after each call). Never polled.
     func refreshLid() {
@@ -70,7 +69,6 @@ final class KeepAwakeModule: Module {
     func setLidClosed(_ on: Bool) {
         wanted = on
         failed = false
-        retried = false
         guard Self.signed else { return refreshLid() }
         model.lidError = nil
         // First use: register (status is .notRegistered, or .notFound for a daemon never registered); macOS then asks
@@ -92,22 +90,6 @@ final class KeepAwakeModule: Module {
             return refreshLid()
         }
         send(on)
-    }
-
-    /// The helper is "enabled" but launchd won't start it (stale constraint after an update): unregister, and only once
-    /// that has finished register again — macOS then asks for approval once more; the row shows it.
-    private func reregister(then done: @escaping () -> Void) {
-        service.unregister { [self] error in
-            DispatchQueue.main.async { [self] in
-                if let e = error as NSError? { Log.write("awake.lid unregister err=\(e.domain)#\(e.code)") }
-                do { try service.register() } catch {
-                    let e = error as NSError
-                    Log.write("awake.lid register err=\(e.domain)#\(e.code) \(e.localizedDescription)")
-                }
-                Log.write("awake.lid reregister sm=\(service.status.rawValue)")
-                done()
-            }
-        }
     }
 
     func openApproval() {
@@ -155,27 +137,12 @@ final class KeepAwakeModule: Module {
                 }
                 if !model.lidClosed { dropConnection() }
                 Log.write("awake.lid set=\(on) ok=\(ok)")
-                // launchd couldn't start the helper (stale registration from another build, EX_CONFIG): register
-                // again and retry once. If macOS then wants approval again, the row says so.
-                if !ok && on && !retried {
-                    retried = true
-                    failed = false
-                    busy = true
-                    refreshLid()
-                    return reregister { [self] in
-                        busy = false
-                        switch service.status {
-                        case .requiresApproval: openApproval()
-                        case .enabled: send(on)
-                        default:
-                            failed = true
-                            refreshLid()
-                        }
-                    }
-                }
+                // launchd won't start the helper (approval/launch constraint left from another build — self-signed, no
+                // Team ID). Re-registering doesn't refresh it (measured: re-register → enabled, spawn still fails), so
+                // tell the user how: switch CmdPocket off and on under Login Items › Allow in the Background.
                 if !ok {
-                    model.lidError = L("trình trợ giúp không khởi động được (đã thử đăng ký lại). Tắt rồi bật lại CmdPocket trong Cài đặt hệ thống › Mục đăng nhập › Cho phép chạy nền.",
-                                       "the helper didn't start (re-registered once). Turn CmdPocket off and on again in System Settings › Login Items › Allow in the Background.")
+                    model.lidError = L("macOS không khởi động trình trợ giúp (thường sau khi cập nhật CmdPocket). Tắt rồi bật lại CmdPocket trong Cài đặt hệ thống › Cài đặt chung › Mục đăng nhập › Cho phép chạy nền, rồi bật lại công tắc.",
+                                       "macOS won't start the helper (usually after a CmdPocket update). Turn CmdPocket off and on in System Settings › General › Login Items › Allow in the Background, then flip the switch again.")
                 }
                 refreshLid()
             }

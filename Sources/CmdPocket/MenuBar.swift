@@ -225,7 +225,14 @@ final class MenuBar: NSObject, NSMenuDelegate {
                    tip: L("macOS cần bạn cho phép trình trợ giúp của CmdPocket một lần.", "macOS needs you to allow CmdPocket's helper once."),
                    ka.openApproval)
             note(L("Đang chờ bạn cho phép…", "Waiting for your approval…"), hidden: { model.lidState != .pending })
-            note(L("Không bật được trình trợ giúp — chi tiết trong Cài đặt › Giữ máy thức.", "Couldn't start the helper — details in Settings › Keep Awake."), hidden: { model.lidState != .error })
+            // After an update macOS keeps the helper "allowed" but won't start it until it's switched off and on again
+            // under Login Items › Allow in the Background (self-signed build, no Team ID).
+            action(L("Bật lại trong Cài đặt hệ thống", "Re-allow in System Settings"), "exclamationmark.triangle.fill", warning: true,
+                   hidden: { model.lidState != .error },
+                   tip: L("Tắt rồi bật lại CmdPocket ở Mục đăng nhập › Cho phép chạy nền, rồi bật lại công tắc.",
+                          "Turn CmdPocket off and on in Login Items › Allow in the Background, then flip the switch again."),
+                   ka.openApproval)
+            note(L("Tắt rồi bật lại CmdPocket ở “Cho phép chạy nền”.", "Turn CmdPocket off and on under “Allow in the Background”."), hidden: { model.lidState != .error })
             note(L("Bản build chưa ký: không dùng được.", "Unsigned build: not available."), hidden: { model.lidState != .unavailable })
         }
         if !ModuleID.allCases.contains(where: Settings.isOn) {

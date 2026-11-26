@@ -107,19 +107,11 @@ final class KeepAwakeModule: Module {
 
     private static func externalDisplay() -> Bool { displays().contains { CGDisplayIsBuiltin($0) == 0 } }
 
-    /// `pmset displaysleepnow` without the subprocess. pmset asks the window server
-    /// (SkyLight `SLSDisplayManagerRequestDisplaysIdle`, resolved at runtime, no root); IORequestIdle on
-    /// IODisplayWrangler reports success but does nothing on this macOS (measured: panel stayed on, no
-    /// "Display is turned off" in pmset -g log).
+    /// Display sleep on lid close = `pmset displaysleepnow` (no root). Measured on macOS 27 with a real lid: IORequestIdle on
+    /// IODisplayWrangler reports success but does nothing, and SkyLight's SLSDisplayManagerRequestDisplaysIdle() returns
+    /// 1002 (illegal argument) without arguments; pmset works ("Display is turned off" in pmset -g log). Once per lid
+    /// close, never a hot path.
     private static func sleepDisplay() -> Bool {
-        typealias Fn = @convention(c) () -> Int32
-        if let h = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY),
-           let sym = dlsym(h, "SLSDisplayManagerRequestDisplaysIdle") {
-            let err = unsafeBitCast(sym, to: Fn.self)()
-            Log.write("awake.lid sleepDisplay sls=\(err)")
-            if err == 0 { return true }
-        }
-        // Fallback: pmset itself. Once per lid close, never a hot path.
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/pmset")
         p.arguments = ["displaysleepnow"]

@@ -61,7 +61,7 @@ chế độ "Gập máy vẫn chạy" không dùng được (trình trợ giúp 
 
 ## Cấp quyền
 
-Mở **Cài đặt hệ thống › Quyền riêng tư & Bảo mật** (nút "Mở Cài đặt" trong popover mở thẳng đúng trang):
+Mở **Cài đặt hệ thống › Quyền riêng tư & Bảo mật** (hàng "Cần quyền …" trong menu của CmdPocket mở thẳng đúng trang):
 
 - **Trợ năng**: bật CmdPocket. Cần cho mọi phím tắt, chia cửa sổ, chuyển cửa sổ, Finder.
 - **Ghi màn hình** (Ghi màn hình & âm thanh hệ thống): bật CmdPocket. Cần cho chụp màn hình; với chuyển cửa sổ
@@ -92,7 +92,7 @@ Thanh menu tự ẩn các icon không đủ chỗ (máy có notch, hoặc quá n
 
 ## Gỡ cài đặt
 
-1. Tắt "Gập máy vẫn chạy" (nếu đang bật), rồi **Thoát** CmdPocket từ popover.
+1. Tắt "Gập máy vẫn chạy" (nếu đang bật), rồi **Thoát** CmdPocket từ menu của nó.
 2. Tắt CmdPocket trong **Cài đặt hệ thống › Cài đặt chung › Mục đăng nhập › Cho phép chạy nền** (nếu đã cho phép trình trợ giúp).
 3. Xoá app và dữ liệu:
 

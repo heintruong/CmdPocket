@@ -12,7 +12,7 @@ measuring (other apps open), the way a user's Mac would be.
 ```sh
 scripts/perf.sh                      # build.sh --no-install, then measure with all 5 modules on (the budget case)
 scripts/perf.sh --no-build           # measure the existing build/CmdPocket.app
-scripts/perf.sh --popover            # + memory with the popover open and 5 s after closing it
+scripts/perf.sh --popover            # + memory with the menu open and 5 s after closing it (flag name kept)
 scripts/perf.sh --modules windows,altTab   # only these modules on (`none` = no tap, no launch metric)
 scripts/perf.sh --runs 10 --settle 10 --idle 60   # the defaults
 scripts/perf.sh latency [logfile]    # latency table from the diag log since the last launch
@@ -24,7 +24,7 @@ What the script does:
    prints a WARNING if another instance appears while it measures.
 2. Runs `build/CmdPocket.app/Contents/MacOS/CmdPocket` straight from the shell (so it inherits Accessibility /
    Screen Recording), with settings in the **argument domain** (`-module.windows YES -general.launched YES
-   -diag.log YES …`): nothing is written to the user's defaults, and no first-run popover opens. The app's home
+   -diag.log YES …`): nothing is written to the user's defaults, and no first-run menu opens. The app's home
    is pointed at a temp dir with `CFFIXED_USER_HOME`, so its diag log is private to the run (removed afterwards)
    and other instances' lines cannot mix in. Verified: this changes neither launch time nor footprint.
 3. **Launch → hotkeys ready**: the `ready launch_ms=` line the tap thread writes once its run loop runs
@@ -90,6 +90,11 @@ flat (21.0–21.1 MB), and `heap` finds no `NSHostingController`, `NSPopover` or
 the SwiftUI tree is torn down. What stays is framework state created on first render (SwiftUI/AttributeGraph
 metadata, CoreUI, and ColorSync transform tables: `CMMParaCurveTag::MakeTRC` 272 KB blocks go from 15 to 30).
 So the realistic steady state is the "after popover close" number, and it is the one that must stay < 40 MB.
+
+Menu note (2026-11-26, the popover replaced by a native `NSMenu` with AppKit rows, UI §2): release build, all
+modules on, opened/closed 5×: footprint 15.5 MB idle → 26.8 MB open → 25.6 MB 5 s after the 5th close (old
+popover, same machine and method: 15.2 → 31.0 → 30.3 MB). `heap` finds no `MenuRow`/`MenuHeader`/`MenuNote`
+alive after close. `menu open_ms` (press → first draw) 49–65 ms. Idle CPU 0.0 % afterwards.
 
 ## Results
 

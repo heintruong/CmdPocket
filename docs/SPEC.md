@@ -36,7 +36,7 @@ ghi kết quả vào `docs/PERF.md` mỗi khi thêm module):
 
 | Chỉ số | Ngưỡng |
 |---|---|
-| CPU khi nghỉ (không thao tác, popover đóng) | **0.0%**, không timer, không polling |
+| CPU khi nghỉ (không thao tác, menu đóng) | **0.0%**, không timer, không polling |
 | Energy Impact khi nghỉ (Activity Monitor) | 0 |
 | RAM (RSS) khi nghỉ, đủ 5 module bật | < 40 MB |
 | Khởi động → sẵn sàng nhận phím tắt | < 200 ms |
@@ -52,14 +52,16 @@ Nguyên tắc:
   không làm việc nặng/IPC trong callback. Event tap gesture trackpad là tap riêng, chỉ tồn tại khi bật vuốt.
 - Không chạy tiến trình con (`Process`, shell) trong đường nóng. Gọi thẳng API hệ thống.
 - Lệnh Accessibility tới app khác luôn có messaging timeout ngắn (≤ 100 ms) để app treo không kéo theo CmdPocket.
-- Popover/HUD/overlay chỉ dựng view khi hiển thị; đóng là giải phóng ảnh lớn.
+- Menu/HUD/overlay chỉ dựng view khi hiển thị; đóng là giải phóng ảnh lớn.
 
 ## 3. Khung chung
 
-- **Menu bar item** mở popover: các thẻ theo module (chỉ hiện module đang bật), công tắc nhanh, nút hành
-  động, lối vào Cài đặt và Thoát. Popover mở tức thì (không animation), nền vibrancy/glass của hệ thống.
+- **Menu bar item** mở một menu native kiểu menu hệ thống (Wi-Fi, Pin, Âm thanh): mỗi module đang bật một mục
+  (Finder không có mục vì không có nút), công tắc nhanh, hàng hành động, lối vào Cài đặt và Thoát. Menu mở
+  tức thì, nền glass của hệ thống, Esc / bấm ra ngoài để đóng, ↑/↓/Return để chọn.
 - **Quyền:** Accessibility (bắt buộc cho phím tắt, cửa sổ, Finder), Screen Recording (chụp màn hình,
-  thumbnail AltTab). Có thẻ hiện trạng thái từng quyền + nút mở đúng trang System Settings.
+  thumbnail AltTab). Quyền còn thiếu hiện thành một hàng trong menu, bấm là mở đúng trang System Settings;
+  Cài đặt › Chung hiện trạng thái cả hai quyền.
 - **Phím tắt:** mọi hành động đều đổi được phím; phát hiện trùng phím giữa các hành động; nút khôi phục mặc định;
   phím tắt của module đang tắt thì đi thẳng tới hệ thống như không có app.
 - **Chữ ký:** build ký bằng một identity self-signed cố định (`CmdPocket Self-Signed`) để macOS giữ quyền
@@ -90,7 +92,7 @@ Nguyên tắc:
 
 ### 4.2 Xếp chồng (cascade)
 - ⌃⌥[ : cửa sổ trước nhất ở góc trên trái, các cửa sổ sau lệch dần xuống dưới phải.
-  ⌃⌥] : ngược lại (trước nhất ở góc dưới phải, các cửa sổ sau lệch dần lên trên trái). Có 2 nút tương ứng trong popover.
+  ⌃⌥] : ngược lại (trước nhất ở góc dưới phải, các cửa sổ sau lệch dần lên trên trái). Có 2 hàng tương ứng trong menu.
 - Áp dụng cho mọi cửa sổ chuẩn, đang hiện, không thu nhỏ, trên **màn hình chứa cửa sổ trước nhất**,
   theo thứ tự trước → sau.
 - **Cửa sổ ngang** (phần chồng, lệch chéo): mỗi cửa sổ to nhất có thể nhưng không bao giờ bị che kín, để luôn bấm được

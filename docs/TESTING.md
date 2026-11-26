@@ -13,10 +13,12 @@ Hành vi chuẩn nằm ở `SPEC.md`, chữ hiển thị ở `UI.md`.
 
 ## Chung
 
-- [ ] Lần mở đầu tiên (xoá `defaults delete com.heintruong.cmdpocket` trước): popover tự mở một lần, có dòng chào và thẻ quyền.
-- [ ] Popover mở/đóng tức thì, không hiệu ứng; chỉ hiện thẻ của module đang bật; ⌘, mở Cài đặt, ⌘Q thoát.
-- [ ] Thu hồi Trợ năng → popover có huy hiệu "Thiếu quyền" + thẻ "Cần cấp quyền"; nút "Mở Cài đặt" mở đúng trang.
-      Cấp lại rồi quay về app → thẻ biến mất (không cần mở lại popover nhiều lần).
+- [ ] Lần mở đầu tiên (xoá `defaults delete com.heintruong.cmdpocket` trước): menu tự mở một lần dưới icon, có dòng chào và các hàng "Cần quyền …" (hàng đầu được chọn sẵn).
+- [ ] Menu mở tức thì dưới icon, trông như menu Wi-Fi (không có thẻ nền xám); chỉ có mục của module đang bật (Finder không có mục);
+      Esc / bấm ra ngoài đóng; ↑/↓ chọn, Return chạy; bấm hàng công tắc thì đổi trạng thái và menu vẫn mở; ⌘, mở Cài đặt, ⌘Q thoát.
+      Thử cả giao diện Sáng/Tối.
+- [ ] Thu hồi Trợ năng → menu có hàng "Cần quyền Trợ năng" dưới tiêu đề; bấm (hoặc Return) mở đúng trang.
+      Cấp lại rồi quay về app → hàng biến mất ở lần mở menu sau.
 - [ ] Cài đặt: 6 tab, cao vừa nội dung từng tab, chữ tiếng Việt đủ dấu, không bị cắt; thử cả giao diện Sáng/Tối.
 - [ ] Ngôn ngữ hệ thống tiếng Anh (đặt English lên đầu, mở lại app) → toàn bộ chữ tiếng Anh.
 - [ ] **Quyền giữ qua các lần build** (chỉ khi đã có identity): cấp quyền, `./build.sh` hai lần liên tiếp →
@@ -43,8 +45,8 @@ Hành vi chuẩn nằm ở `SPEC.md`, chữ hiển thị ở `UI.md`.
       cửa sổ đang nửa/góc/phóng to giữ bố cục trên màn đích; màn khác độ phân giải/scale; rút màn ngoài rồi ⌃⌥⌫
       → cửa sổ về màn gần nhất.
 - [ ] ⌃⌥[ / ⌃⌥] với 3–6 cửa sổ của nhiều app (Finder, Safari, Chrome, Electron, Terminal): cascade đúng thứ tự,
-      cửa sổ sau lộ một dải; có cửa sổ dọc (vd. trình giả lập điện thoại) → dồn sát phải; nút trong popover chạy
-      với app đang đứng trước khi mở popover.
+      cửa sổ sau lộ một dải; có cửa sổ dọc (vd. trình giả lập điện thoại) → dồn sát phải; hàng trong menu chạy
+      với app đang đứng trước khi mở menu (menu đóng trước rồi mới xếp).
 - [ ] Cột dọc (SPEC 4.5): sau ⌃⌥[ có trình giả lập điện thoại → ⌃⌥= / ⌃⌥- đổi bề rộng cột, phần chồng trượt theo;
       kéo mép trái cột → thả chuột mới xếp lại; dời một cửa sổ chồng rồi kéo cột → không xếp lại.
 - [ ] ⌃⌥⇧↑ / ⌃⌥⇧↓ trong chồng: đổi chỗ đúng hàng xóm theo vị trí, cửa sổ đang focus giữ focus; không có hàng xóm → không làm gì.
@@ -64,8 +66,8 @@ Hành vi chuẩn nằm ở `SPEC.md`, chữ hiển thị ở `UI.md`.
 
 ## 3. Finder
 
-- [ ] Chọn vài file, ⌘X → toast "Đã cắt N mục"; mở popover → dòng **"Đang giữ N mục đã cắt"** đúng số.
-- [ ] Sang thư mục khác, ⌘V → file được **chuyển** (không phải chép), toast "Đã chuyển N mục"; popover hết dòng đang giữ.
+- [ ] Chọn vài file, ⌘X → toast "Đã cắt N mục".
+- [ ] Sang thư mục khác, ⌘V → file được **chuyển** (không phải chép), toast "Đã chuyển N mục".
 - [ ] Copy thứ khác sau ⌘X → ⌘V trong Finder là dán bình thường; dòng đang giữ biến mất.
 - [ ] Đang đổi tên file / gõ ô tìm kiếm Finder: ⌘X/⌘V cắt/dán chữ như bình thường.
 - [ ] Ở app khác (TextEdit, Safari): ⌘X/⌘V không đổi hành vi.
@@ -80,8 +82,8 @@ Hành vi chuẩn nằm ở `SPEC.md`, chữ hiển thị ở `UI.md`.
       sau khi Enter; ⇧Enter xuống dòng; Esc chỉ huỷ ô chữ; ⌘C/⌘S khi đang gõ thì chốt chữ trước.
 - [ ] ⌘C / nút Copy / double-click → âm thanh, overlay đóng, dán vào app khác ra PNG đúng vùng (1x mặc định; Gốc Retina sắc nét gấp đôi).
 - [ ] ⌘S → `~/Downloads/Screenshots/Screenshot_yyyy-MM-dd_HH.mm.ss.png` + đã copy. Esc → huỷ.
-- [ ] **Chưa có quyền Ghi màn hình** (thu hồi trong Cài đặt hệ thống): ⌘⇧1 → không có overlay, popover tự mở với
-      thẻ "Cần cấp quyền"; nút chụp trong popover bị tắt; HUD ⌘Tab chỉ có icon + dòng "Chưa có quyền Ghi màn hình…".
+- [ ] **Chưa có quyền Ghi màn hình** (thu hồi trong Cài đặt hệ thống): ⌘⇧1 → không có overlay, menu tự mở với
+      hàng "Cần quyền Ghi màn hình" ở đầu; hàng "Chụp vùng màn hình" bị mờ; HUD ⌘Tab chỉ có icon + dòng "Chưa có quyền Ghi màn hình…".
       Cấp lại (có thể cần mở lại app) → chụp được.
 
 ## 5. Giữ máy thức

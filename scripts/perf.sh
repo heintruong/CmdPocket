@@ -5,7 +5,7 @@
 # Runs the binary straight from this shell so it inherits Accessibility/Screen Recording. Settings are passed
 # in the argument domain (-key value), so the user's defaults are never written; CFFIXED_USER_HOME points the
 # app's home (hence its diag log) at a temp dir, so other instances' log lines can't mix in. --popover opens/closes the
-# popover via Accessibility (steals focus for ~8 s) to check that SwiftUI is torn down on close.
+# menu via Accessibility and closes it with Esc, to check that it is torn down on close.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -127,8 +127,13 @@ if [ "$POPOVER" = 1 ]; then
     PRESS=$PRESSDIR/press.swift
     cat >"$PRESS" <<'EOF'
 import ApplicationServices
-// Presses our status item (AXExtrasMenuBar → first child) like a click.
-let app = AXUIElementCreateApplication(pid_t(CommandLine.arguments[1])!)
+// Presses our status item (AXExtrasMenuBar → first child) like a click; `esc` posts Esc to the app (closes its menu).
+let pid = pid_t(CommandLine.arguments[1])!
+if CommandLine.arguments.count > 2 {
+    for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.postToPid(pid) }
+    exit(0)
+}
+let app = AXUIElementCreateApplication(pid)
 var bar: CFTypeRef?, kids: CFTypeRef?
 AXUIElementCopyAttributeValue(app, "AXExtrasMenuBar" as CFString, &bar)
 guard let bar else { exit(1) }
@@ -137,8 +142,8 @@ guard let item = (kids as? [AXUIElement])?.first else { exit(1) }
 exit(AXUIElementPerformAction(item, kAXPressAction as CFString) == .success ? 0 : 1)
 EOF
     swift "$PRESS" "$PID" && sleep 2 && mem && OPEN_RSS=$RSS OPEN_FP=$FP &&
-        swift "$PRESS" "$PID" && sleep 5 && mem && CLOSED_RSS=$RSS CLOSED_FP=$FP ||
-        echo "popover press failed (status item not found via AX)" >&2
+        swift "$PRESS" "$PID" esc && sleep 5 && mem && CLOSED_RSS=$RSS CLOSED_FP=$FP ||
+        echo "menu press failed (status item not found via AX: hidden by a full menu bar / the notch?)" >&2
     rm -rf "$PRESSDIR"
 fi
 
@@ -166,8 +171,8 @@ echo "| No user input during the idle window (HIDIdleTime ≥ window) | yes | la
 echo "| Memory idle: phys_footprint (Activity Monitor \"Memory\") | < 40 MB | $IDLE_FP MB | $(pass "$IDLE_FP" 40) |"
 echo "| Memory idle: RSS (ps), SPEC literal — see PERF.md | < 40 MB | $IDLE_RSS MB | $(pass "$IDLE_RSS" 40) |"
 if [ -n "${CLOSED_FP:-}" ]; then
-    echo "| Memory, popover open: footprint / RSS | — | $OPEN_FP / $OPEN_RSS MB | — |"
-    echo "| Memory, 5 s after popover close: footprint / RSS | < 40 MB | $CLOSED_FP / $CLOSED_RSS MB | $(pass "$CLOSED_FP" 40) |"
+    echo "| Memory, menu open: footprint / RSS | — | $OPEN_FP / $OPEN_RSS MB | — |"
+    echo "| Memory, 5 s after menu close: footprint / RSS | < 40 MB | $CLOSED_FP / $CLOSED_RSS MB | $(pass "$CLOSED_FP" 40) |"
 fi
 echo "| .app size (du -sk) | < 8 MB | $APP_KB KB | $(pass "$APP_KB" 8192) |"
 echo "| .zip size (du -sk) | — | $ZIP_KB KB | — |"

@@ -10,10 +10,10 @@ Language = first of the system's preferred languages: `vi*` → Vietnamese, anyt
   everywhere (SF Pro / SF Mono digits via `.monospacedDigit()`). No custom fonts, no images except SF Symbols
   and app icons from `NSWorkspace`.
 - Every SF Symbol below exists on macOS 14. Menu bar images are template images.
-- **No animation anywhere** except the window slide owned by SPEC §4.3. Popover `animates = false`;
-  panels `animationBehavior = .none`; nothing fades. No `TimelineView`, no `Timer` driven by UI.
+- **No animation anywhere** except the window slide owned by SPEC §4.3 (the menu's own open/close is the
+  system's); panels `animationBehavior = .none`; nothing fades. No `TimelineView`, no `Timer` driven by UI.
 - One material per surface, never nested. No per-row shadows. Only window-level shadows.
-- Views are created on show and released on close (popover content, HUD, overlay, settings window).
+- Views are created on show and released on close (menu, HUD, overlay, settings window).
 - Text styles used (macOS sizes): `.headline` 13 semibold, `.body` 13, `.callout` 12, `.footnote` 10.
 - Colours: system semantic colours only (`.secondary`, `.orange` for warnings, `.red` for errors,
   accent for selection). Exception: screenshot palette (§6), which is baked into images so uses fixed sRGB.
@@ -27,106 +27,87 @@ Language = first of the system's preferred languages: `vi*` → Vietnamese, anyt
 
 - Template image, `NSImage.SymbolConfiguration(pointSize: 14, weight: .medium)`.
 - Swapped only on state-change events (toggle, helper result). Never polled.
-- Left click toggles the popover. No right-click menu (Thoát lives in the popover footer).
+- Press (left or right) opens the menu (§2), like the system menus. Thoát lives at the bottom of the menu.
 
-## 2. Popover
+## 2. Menu
 
-`NSPopover`, behaviour `.transient`, `animates = false`, width **320 pt**, height = content
-(cap 640 pt; if taller the card stack scrolls, header/footer stay). Default popover material; cards add
-**no** material, only a fill.
-
-Layout: outer padding 12. Header → [permission card] → module cards → footer. Card spacing 8.
-Card = `RoundedRectangle(8)` filled `.quaternary`, inner padding 10, row spacing 6.
-Card title row: symbol (`.callout`, `.secondary`) + name (`.callout` semibold).
-Hints/status lines: `.callout`, `.secondary`. Warning lines: `.callout`, `.orange`, leading symbol
-`exclamationmark.triangle.fill`. Error lines: `.callout`, `.red`.
+A real `NSMenu`, styled like the macOS 26 system menus (Wi-Fi, Battery, Sound): built when the status item is
+pressed, released when it closes. The system gives the material/glass, corner radius, placement under the
+item, Esc / outside-click to close, ↑/↓ highlight and Return, Reduce Transparency / Increase Contrast.
+Nothing of it exists while closed. Public screenshot: `CmdPocket-releases/media/popover.png` (regenerated
+2026-11-26 from this menu, dark mode).
 
 ```
-┌────────────────────────────────────────┐ 320 pt
-│ CmdPocket                ⚠ Thiếu quyền │ header: .headline; badge only if a needed permission is missing
-├────────────────────────────────────────┤
-│ ┌ ⚠ Cần cấp quyền ───────────────────┐ │ §3, only when something is missing
-│ └────────────────────────────────────┘ │
-│ ┌ ▥ Cửa sổ ──────────────────────────┐ │
-│ │ [↘ Xếp từ trên trái] [↖ Xếp từ dưới phải]
-│ │ ⌃⌥[ · ⌃⌥]   ⌃⌥ + mũi tên: chia nửa  │ │
-│ └────────────────────────────────────┘ │
-│ ┌ ⧉ Chuyển cửa sổ ───────────────────┐ │
-│ │ Mở bằng ⌘Tab                        │ │
-│ │ Vuốt 3 ngón                    [○ ] │ │
-│ └────────────────────────────────────┘ │
-│ ┌ ⌖ Chụp màn hình ───────────────────┐ │
-│ │ [Chụp vùng màn hình]          ⌘⇧1   │ │
-│ │ Cỡ ảnh   [ 1x | Gốc Retina ]        │ │
-│ └────────────────────────────────────┘ │
-│ ┌ ✂ Finder ──────────────────────────┐ │
-│ │ ⌘X cắt · ⌘V chuyển vào thư mục đang mở │
-│ └────────────────────────────────────┘ │
-│ ┌ ☀ Giữ máy thức ────────────────────┐ │
-│ │ Giữ màn hình sáng              [ ●] │ │
-│ │ Gập máy vẫn chạy               [○ ] │ │
-│ │ 🔥 Máy vẫn toả nhiệt khi gập — đừng bỏ vào balo.
-│ └────────────────────────────────────┘ │
-├────────────────────────────────────────┤
-│ Cài đặt…  ⌘,                  Thoát ⌘Q │ footer: plain borderless buttons, .body
-└────────────────────────────────────────┘
+┌───────────────────────────────────────┐ 300 pt
+│ CmdPocket                             │ header: system bold 13
+│ Chào bạn! Cấp quyền bên dưới để bắt đầu. │ first launch only, secondary 11
+│ (⚠) Cần quyền Trợ năng                │ one row per missing permission (§3)
+├───────────────────────────────────────┤
+│ Cửa sổ                                │ section header (NSMenuItem.sectionHeader)
+│ (↘) Xếp chồng từ trên trái      ⌃⌥[   │ action rows, current shortcut dimmed
+│ (↖) Xếp chồng từ dưới phải      ⌃⌥]   │
+├───────────────────────────────────────┤
+│ Chuyển cửa sổ                         │
+│ (✋) Vuốt 3 ngón                       │ switch rows: (●) accent circle when on
+│ (▭) Chỉ màn hình hiện tại             │
+├───────────────────────────────────────┤
+│ Chụp màn hình                         │
+│ (⌖) Chụp vùng màn hình          ⇧⌘1   │
+│ (✦) Giữ ảnh gốc Retina                │ off = 1x (same `screenshot.retina`)
+├───────────────────────────────────────┤
+│ Giữ máy thức                          │
+│ (☀) Giữ màn hình sáng                 │
+│ (💻) Gập máy vẫn chạy                  │
+│      Vẫn toả nhiệt — đừng bỏ vào balo. │ only while the lid switch is on
+├───────────────────────────────────────┤
+│ Cài đặt CmdPocket…               ⌘,   │ standard items
+│ Thoát                            ⌘Q   │
+└───────────────────────────────────────┘
 ```
 
-Header badge (`popover.badge.missing`): capsule, `exclamationmark.triangle.fill` + text, `.footnote`
-semibold, `.orange` on `.orange.opacity(0.15)`. Not clickable (the card below has the buttons).
-Only **enabled** modules get a card, in the order above (M1, M2, M4, M3, M5). No modules enabled → one line `popover.noModules` + button `popover.openSettings`.
+- **Rows** (AppKit `NSMenuItem.view`, no SwiftUI): full width, 34 pt high; a 26 pt circle 16 pt from the edge
+  with an SF Symbol (12 pt medium); title in the menu font. Circle: label colour at 10 % with a label-colour glyph;
+  **switch rows that are on**: accent fill, white glyph (like Wi-Fi/Bluetooth devices). Shortcut text right-aligned
+  in tertiary label colour, read from the **current** bindings (omitted when unbound).
+- **Hover / keyboard highlight**: the system selection material (`NSVisualEffectView .selection`, emphasized),
+  inset 5 pt, radius 7, text in the selected-menu-item colour — the same look as the standard items.
+- **Switch rows**: a click anywhere on the row flips the setting; the menu stays open. **Action rows** close the
+  menu first, then act on the next main-loop turn (cascade targets the app that was frontmost; capture starts
+  after the menu has left the screen). Return on a highlighted row does the same as a click.
+- Disabled rows (permission missing, helper not ready) are dimmed to 40 % and skipped by the keyboard.
+- **Section headers**: `NSMenuItem.sectionHeader`, separators between sections, no card backgrounds anywhere.
+- **Modules that are off have no section.** Finder has no controls, so no section (its on/off is in Settings ›
+  Chung). No module on → one secondary line `menu.noModules` (Settings is still at the bottom).
+- Notes (heat warning, helper states) are one short secondary line (11 pt) aligned with the row titles.
+- Explanations live in Settings or tooltips, not in the menu: swipe direction (tooltip + Settings), `alttab.currentDisplay`
+  full text (tooltip), image size details (tooltip + Settings), permission explanations (tooltip + Settings › Chung).
 
-Shortcut glyphs shown anywhere in the popover are read from the **current** bindings; an unbound action
-is simply omitted from hint lines. Glyph order is Apple's: ⌃⌥⇧⌘ then key.
+| Section | Rows | Disabled when |
+|---|---|---|
+| **Cửa sổ** | action `act.cascadeTL` (`arrow.down.right`), `act.cascadeBR` (`arrow.up.left`) | Accessibility missing |
+| **Chuyển cửa sổ** | switch `alttab.swipe` (`hand.draw`), `menu.currentDisplay` (`display`) | Accessibility missing |
+| **Chụp màn hình** | action `cap.button` (`camera.viewfinder`); switch `menu.retina` (`sparkles`) | capture: Accessibility or Screen Recording missing |
+| **Giữ máy thức** | switch `awake.display` (`sun.max`), `awake.lid` (`laptopcomputer`), helper rows §8 | lid: helper not ready (§8) |
 
-Actions that target "the frontmost window" (cascade) close the popover first, then run against the app
-that was frontmost **before** the popover opened. "Chụp vùng màn hình" closes the popover, then starts
-capture so the popover is never in the frozen image.
+## 3. Permission rows
 
-### 2.1 Card states
-
-| Card | Normal | Needs permission | Other |
-|---|---|---|---|
-| **Cửa sổ** (`rectangle.split.2x1`) | Two equal-width `.bordered` buttons: `arrow.down.right` + `win.cascadeTL.short`, `arrow.up.left` + `win.cascadeBR.short`; tooltip = full action name + shortcut. Hint line `win.hint` built from bindings. | Buttons disabled; hint replaced by warning `perm.needAX`. | — |
-| **Chuyển cửa sổ** (`rectangle.on.rectangle`) | Status `alttab.status` ("Mở bằng ⌘Tab"/"⌥Tab"). Toggle row `alttab.swipe`. When swipe on: second status line `alttab.swipeOn`. Toggle row `alttab.currentDisplay`. | Status → `perm.needAX`; toggle disabled. | Screen Recording missing (optional for this module): extra `.secondary` line `alttab.noThumbs`. |
-| **Chụp màn hình** (`camera.viewfinder`) | `.borderedProminent` button `cap.button`, current shortcut right-aligned `.secondary`. Row `cap.size` + segmented `Picker` `cap.size.1x` / `cap.size.retina` (same setting as Settings). | Button disabled; warning `perm.needSR` (or `perm.needAX` if that's what's missing; SR wins if both). | — |
-| **Finder** (`scissors`) | Status `finder.status`. If items are currently cut: second line `finder.pending` (count read on popover open). | Status → `perm.needAX`. | — |
-| **Giữ máy thức** (`sun.max`) | See §2.2. | (needs no TCC permission) | Helper states §8. |
-
-### 2.2 Giữ máy thức card
-
-- Toggle `awake.display`: on = until turned off. No duration picker, no remaining-time line
-  (owner decision 2026-11-24).
-- Toggle `awake.lid`. Heat warning line `awake.lid.warn` with `flame.fill` is **always** shown under it:
-  `.secondary` when off, `.orange` when on.
-- Helper not ready → the lid toggle is replaced/annotated per §8.
-
-## 3. Permission card
-
-Two permissions. Status is read when the popover opens, when Settings opens, and on
+Two permissions. Status is read when the menu opens, when Settings opens, and on
 `NSApplication.didBecomeActiveNotification` (user returning from System Settings). Never polled.
 
-| Permission | Needed by | Pane opened by its button |
+| Permission | Needed by | Pane opened by its row |
 |---|---|---|
 | Trợ năng / Accessibility | M1, M2, M3, all global shortcuts (M4 hotkey too) | `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility` |
 | Ghi màn hình / Screen Recording | M4 (required), M2 thumbnails (optional) | `x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture` |
 
-**In the popover** (top, under header): shown only if Accessibility is missing while any of M1–M4 is on,
-or Screen Recording is missing while M4 is on. Lists **only the missing** rows. Card fill `.orange.opacity(0.12)`.
-
-```
-┌ ⚠ Cần cấp quyền ────────────────────────┐   title: perm.card.title, .callout semibold
-│ Trợ năng                    [Mở Cài đặt] │   name .body; button .bordered .small
-│ Cho phím tắt, chia cửa sổ và Finder.     │   perm.ax.why, .callout .secondary
-│ Ghi màn hình                [Mở Cài đặt] │
-│ Cho chụp màn hình và ảnh thu nhỏ cửa sổ. │   perm.sr.why
-│ Có thể cần mở lại CmdPocket sau khi cấp. │   perm.sr.relaunch, .footnote .secondary
-└──────────────────────────────────────────┘
-```
+**In the menu** (under the header): one action row per missing permission — Accessibility while any of
+M1–M4 is on, Screen Recording while M4 is on. Circle with an orange `exclamationmark.triangle.fill`, title
+`perm.needAX` / `perm.needSR`; click (or Return) closes the menu and opens the pane. Tooltip = `perm.ax.why` +
+`perm.ax.stale` / `perm.sr.why` + `perm.sr.relaunch`. No paragraphs, no card.
 
 **In Settings › Chung** (always, both rows): each row = status symbol (`checkmark.circle.fill` green /
 `exclamationmark.triangle.fill` orange) + name + status text (`perm.granted` / `perm.missing`) +
-explanation + `perm.open` button (button shown only when missing). Screen Recording row adds
+explanation + `perm.open` button (button shown only when missing). While missing, Accessibility adds
+`perm.ax.stale` and Screen Recording adds `perm.sr.relaunch`. Screen Recording row adds
 `perm.sr.optionalNote` when M4 is off.
 
 Accessibility button: open the pane directly (do **not** use the system prompt dialog; one path only).
@@ -208,7 +189,8 @@ the top of Chung, key `general.launchAtLogin`.
 
 ### 4.5 Giữ máy thức (M5)
 
-Same controls and states as the popover card (§2.2, §8), plus:
+Two switches `awake.display` / `awake.lid` (on = until turned off, no duration; lid mode never remembered
+across launches) with the helper states of §8, plus:
 - Under the display toggle: `awake.display.desc`.
 - Under the lid toggle: `awake.lid.desc`, then the heat warning `awake.lid.warn`.
 
@@ -373,12 +355,15 @@ A new toast replaces text and restarts the 1.5 s.
 | Screenshot capture failed | `exclamationmark.triangle.fill` | `toast.captureFailed` |
 
 Screenshot success: no toast. Capture shortcut pressed without Screen Recording → no overlay; open the
-popover programmatically (permission card on top) — that is the "hướng dẫn cấp quyền".
+menu programmatically (the Screen Recording row is first and highlighted) — that is the "hướng dẫn cấp quyền".
 
 ## 8. Lid-closed helper (M5) states
 
-State comes from `SMAppService.daemon(...).status` + the last helper reply, read on popover/Settings open,
-on app activation, and after each call. Same rendering in popover and Settings.
+State comes from `SMAppService.daemon(...).status` + the last helper reply, read on menu/Settings open,
+on app activation, and after each call. Settings renders the table below; the menu renders each state as one
+short row: needs approval / pending → action row `awake.helper.allow` (orange warning glyph, opens Login Items),
+pending adds note `menu.helper.pending`, error → note `awake.helper.error`, not available → note
+`menu.helper.unsigned`; busy → small spinner at the right of the lid row. The menu updates live while open.
 
 | State | Lid toggle | Extra row |
 |---|---|---|
@@ -394,9 +379,9 @@ Lid mode is never remembered across launches: the toggle always starts off (`awa
 
 ## 9. First launch
 
-No welcome window. On the very first launch (flag in defaults) the popover opens once by itself, anchored to
-the menu bar icon. The header shows `popover.welcome` under the app name (`.callout .secondary`) in place of
-the badge; the permission card follows (normally both rows); module cards below as usual.
+No welcome window. On the very first launch (flag in defaults) the menu opens once by itself under the menu bar
+icon. Under the header: one secondary line `menu.welcome`, then the permission rows (normally both; the first is
+highlighted, so Return opens its pane); sections below as usual.
 Later launches: nothing opens. Default: all five modules on (SPEC defaults otherwise).
 
 ## 10. Accessibility basics
@@ -413,12 +398,15 @@ Contrast / Reduce Transparency automatically by using system materials and colou
 |---|---|---|
 | menubar.a11y | CmdPocket | CmdPocket |
 | menubar.a11y.awake | CmdPocket — đang giữ máy thức | CmdPocket — keeping awake |
-| popover.badge.missing | Thiếu quyền | Permissions needed |
-| popover.welcome | Chào bạn! Cấp quyền bên dưới để bắt đầu. | Welcome! Grant the permissions below to get started. |
-| popover.noModules | Chưa bật module nào. | No modules are turned on. |
-| popover.openSettings | Mở Cài đặt… | Open Settings… |
-| popover.settings | Cài đặt… | Settings… |
-| popover.quit | Thoát | Quit |
+| menu.welcome | Chào bạn! Cấp quyền bên dưới để bắt đầu. | Welcome! Grant the permissions below to get started. |
+| menu.noModules | Chưa bật module nào. | No modules are turned on. |
+| menu.settings | Cài đặt CmdPocket… (⌘,) | CmdPocket Settings… (⌘,) |
+| menu.quit | Thoát (⌘Q) | Quit (⌘Q) |
+| menu.currentDisplay | Chỉ màn hình hiện tại | Current display only |
+| menu.retina | Giữ ảnh gốc Retina | Keep full Retina size |
+| menu.retina.tip | Tắt: ảnh 1x, nhẹ. Bật: nét nhất, file nặng hơn khoảng 4 lần. | Off: 1x, small files. On: sharpest, about 4× larger. |
+| menu.helper.pending | Đang chờ bạn cho phép… | Waiting for your approval… |
+| menu.helper.unsigned | Bản build chưa ký: không dùng được. | Unsigned build: not available. |
 | mod.win | Cửa sổ | Windows |
 | mod.alttab | Chuyển cửa sổ | Window Switcher |
 | mod.finder | Finder | Finder |
@@ -441,11 +429,11 @@ Contrast / Reduce Transparency automatically by using system materials and colou
 | settings.log.open | Mở thư mục log | Open Log Folder |
 | settings.version | CmdPocket %@ (%@) | CmdPocket %@ (%@) |
 | general.launchAtLogin | Mở khi đăng nhập *(sau v1)* | Open at Login *(after v1)* |
-| perm.card.title | Cần cấp quyền | Permissions needed |
 | perm.ax | Trợ năng | Accessibility |
 | perm.sr | Ghi màn hình | Screen Recording |
 | perm.ax.why | Cho phím tắt, chia cửa sổ và Finder. | For shortcuts, window snapping and Finder. |
 | perm.sr.why | Cho chụp màn hình và ảnh thu nhỏ cửa sổ. | For screenshots and window thumbnails. |
+| perm.ax.stale | Đã bật mà vẫn báo thiếu? Xoá CmdPocket khỏi danh sách (−) rồi thêm lại. | Already on but still listed as missing? Remove CmdPocket from the list (−), then add it again. |
 | perm.sr.relaunch | Có thể cần mở lại CmdPocket sau khi cấp. | You may need to reopen CmdPocket after granting. |
 | perm.sr.optionalNote | Không bắt buộc: chỉ dùng cho ảnh thu nhỏ khi chuyển cửa sổ. | Optional: only used for switcher thumbnails. |
 | perm.granted | Đã cấp | Granted |
@@ -453,9 +441,6 @@ Contrast / Reduce Transparency automatically by using system materials and colou
 | perm.open | Mở Cài đặt | Open Settings |
 | perm.needAX | Cần quyền Trợ năng | Needs Accessibility permission |
 | perm.needSR | Cần quyền Ghi màn hình | Needs Screen Recording permission |
-| win.cascadeTL.short | Xếp từ trên trái | From top left |
-| win.cascadeBR.short | Xếp từ dưới phải | From bottom right |
-| win.hint | %@ · %@ xếp chồng · %@ + mũi tên: chia nửa | %@ · %@ cascade · %@ + arrows: halves |
 | win.moveMode.title | Khi chuyển sang màn hình khác | When moving to another display |
 | win.moveMode.keep | Giữ nguyên kích thước | Keep size |
 | win.moveMode.scale | Co giãn theo tỉ lệ màn đích | Scale to the target display |
@@ -476,9 +461,7 @@ Contrast / Reduce Transparency automatically by using system materials and colou
 | act.capture | Chụp vùng màn hình | Capture Area |
 | act.switcher | Mở trình chuyển cửa sổ | Open Window Switcher |
 | act.finderCut / finderMove | Cắt / Chuyển mục đã cắt vào đây | Cut / Move Cut Items Here |
-| alttab.status | Mở bằng %@ | Opens with %@ |
 | alttab.swipe | Vuốt 3 ngón | 3-finger swipe |
-| alttab.swipeOn | Vuốt ngang 3 ngón để chuyển cửa sổ | Swipe sideways with 3 fingers to switch |
 | alttab.swipe.desc | Vuốt phải để tới, vuốt trái để lùi, nhấc ngón để chọn. | Swipe right for next, left for previous, lift to switch. |
 | alttab.swipe.hint | macOS cũng dùng vuốt 3 ngón. Hãy đổi các cử chỉ đó sang 4 ngón trong Bàn di chuột › Cử chỉ khác. | macOS also uses 3-finger swipes. Switch those gestures to 4 fingers in Trackpad › More Gestures. |
 | alttab.openTrackpad | Mở cài đặt Bàn di chuột | Open Trackpad Settings |
@@ -490,13 +473,8 @@ Contrast / Reduce Transparency automatically by using system materials and colou
 | alttab.currentDisplay | Chỉ cửa sổ trên màn hình hiện tại | Only windows on the current display |
 | alttab.minimized | Đã thu nhỏ | Minimized |
 | alttab.empty | Không có cửa sổ nào | No windows |
-| finder.status | ⌘X cắt · ⌘V chuyển vào thư mục đang mở | ⌘X cuts · ⌘V moves into the open folder |
-| finder.pending | Đang giữ %d mục đã cắt | %d items cut, ready to move |
 | cap.button | Chụp vùng màn hình | Capture Area |
-| cap.size | Cỡ ảnh | Image size |
 | cap.size.title | Cỡ ảnh khi chép và lưu | Image size for copy and save |
-| cap.size.1x | 1x | 1x |
-| cap.size.retina | Gốc Retina | Full Retina |
 | cap.size.1x.long | 1x — nhẹ, hợp gửi mạng xã hội (mặc định) | 1x — small, good for sharing (default) |
 | cap.size.retina.long | Gốc Retina — nét nhất, file nặng hơn khoảng 4 lần | Full Retina — sharpest, about 4× larger |
 | cap.folder.title | Thư mục lưu | Save folder |
@@ -513,6 +491,7 @@ Contrast / Reduce Transparency automatically by using system materials and colou
 | awake.display.desc | Màn hình không tự tắt khi bạn không dùng máy. | The display won't sleep while you're idle. |
 | awake.lid | Gập máy vẫn chạy | Run with lid closed |
 | awake.lid.desc | Máy không ngủ khi gập nắp, kể cả không cắm màn ngoài. Tự tắt mỗi lần mở lại CmdPocket. | The Mac stays awake with the lid closed, even without an external display. Turns off each time CmdPocket starts. |
+| awake.lid.warn.short | Vẫn toả nhiệt — đừng bỏ vào balo. | Still gets warm — keep it out of a bag. |
 | awake.lid.warn | Máy vẫn toả nhiệt khi gập — đừng bỏ vào balo. | Your Mac still gets warm when closed — don't put it in a bag. |
 | awake.helper.needApproval | macOS cần bạn cho phép trình trợ giúp của CmdPocket một lần. | macOS needs you to allow CmdPocket's helper once. |
 | awake.helper.allow | Cho phép trong Cài đặt hệ thống | Allow in System Settings |

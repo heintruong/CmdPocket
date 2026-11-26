@@ -35,9 +35,9 @@ Sources/CmdPocket/            the AppKit app (executable)
   EventTap.swift              keyboard tap thread, TapState, dispatch, synthetic posting
   AX.swift                    Accessibility helper (§5)
   Support.swift               L(), Log, Permissions (checks + deep links), Toast panel
-  MenuBar.swift               NSStatusItem + NSPopover lifecycle
-  PopoverView.swift           SwiftUI popover content
-  SettingsView.swift          SwiftUI settings window content + shortcut recorder
+  MenuBar.swift               NSStatusItem + its NSMenu (built on press, dropped on close), AppKit row views
+  Copy.swift                  shared copy: module/action names, permission and warning strings
+  SettingsView.swift          SwiftUI settings window content + shortcut recorder + keep-awake controls
   Windows/WindowsModule.swift      snap, cascade, swap, restore, display move
   Windows/Slide.swift              slide animator
   Windows/Column.swift             live cascade column: ⌃⌥= / ⌃⌥-, edge-drag observer (SPEC 4.5)
@@ -136,7 +136,7 @@ permission flags). Modules write it on main. No `@Observable` (avoid macro plugi
 
 ```
  Main thread (AppKit run loop)
-   NSStatusItem, popover, settings, AltTab HUD, screenshot overlay, toasts, AppModel
+   NSStatusItem, menu, settings, AltTab HUD, screenshot overlay, toasts, AppModel
    NSWorkspace notifications → TapState.frontmost; AltTab MRU
    ModuleRegistry; publishes TapSnapshot
    handles Action.queue == .main  (altTab*, screenshot)
@@ -168,8 +168,8 @@ no staleness).
 - Created with `CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,
   options: .defaultTap, eventsOfInterest: keyDown|keyUp|flagsChanged, …)`; the run-loop source is
   added to the tap thread's run loop. Exists only while `TapSnapshot.table` is non-empty and
-  `AXIsProcessTrusted()`. If creation fails (no permission) → permission card; retried on popover
-  open / app activation (no polling).
+  `AXIsProcessTrusted()`. If creation fails (no permission) → permission row in the menu; retried on
+  menu open / app activation (no polling).
 - `TapState` behind one `OSAllocatedUnfairLock` (uncontended, ~20 ns): `snapshot`, `session: UInt8?`
   (AltTab hold mask), `recording: Bool`, `frontmostPID`, `finderFrontmost`, `finderSuspended` (screenshot overlay up). Main writes
   everything except `session`; the tap thread sets `session`, main only clears it when the HUD closes by click/swipe. `swallowedDown` (128-bit set of keyCodes) is
@@ -332,7 +332,7 @@ Swipe (`SwipeTap`, only while `altTab.swipe`): second tap on the tap thread, `.l
 Recognizer: active only with exactly 3 touches; accumulates mean Δx; a step fires when |Δx| ≥ 0.10
 (normalized) and |Δx| > 2|Δy|, then resets the accumulator; touch count ≠ 3 while active → `.end`
 (commit). Thresholds are `SwipeRecognizer.Config` constants (calibration knob, not a setting).
-Popover hint: set macOS 3-finger gestures to 4 fingers.
+Settings hint: set macOS 3-finger gestures to 4 fingers.
 
 ### M3 Finder cut/paste (`FinderModule`, `AX.queue`)
 
@@ -422,19 +422,26 @@ Rejected (one line): lazy pasteboard promise — keeps the full-res image alive 
 
 `stop()` of the module = release assertion, cancel timer, send `set(false)` if on, drop the connection.
 
-## 8. Menu bar, popover, settings, permissions, log, toast
+## 8. Menu bar, menu, settings, permissions, log, toast
 
 - `NSStatusItem` (variable length) with SF Symbol `command` / `command.circle.fill` while either
   keep-awake switch is on; `image.isTemplate = true`.
-- `NSPopover`: `animates = false`, `behavior = .transient`; `contentViewController =
-  NSHostingController(rootView: PopoverView(model))` created in `show`, set to nil in
-  `popoverDidClose`. Content: permission card (when missing), one section per **enabled** module,
-  quick switches, cascade buttons, Settings, Quit. Default popover material gives the system vibrancy.
+- Menu (UI §2): the button acts on mouse-down; the press builds an `NSMenu`, sets it as `statusItem.menu` and
+  calls `button.performClick` (system placement, highlight of the item, material, keyboard). `menuDidClose`
+  sets `statusItem.menu = nil` and drops every reference, so nothing exists while closed (verified with `heap`).
+  Rows needing an icon/switch are `NSMenuItem.view` with a small AppKit view (no SwiftUI hosting: open ~50 ms,
+  ~10 MB first-open footprint vs ~16 MB for the old SwiftUI popover). The menu neither redraws view items on
+  highlight nor sends their action on Return, so `menu(_:willHighlight:)` tracks the highlight and makes the
+  row first responder (its `keyDown` handles Return). Action rows store the action, `cancelTracking()`, and run
+  it from `menuDidClose` via the main queue. While the menu tracks, the main run loop is in event-tracking mode:
+  model changes reach the open menu through `objectWillChange` → main queue (common modes); programmatic opens
+  (`show()`: first launch, capture without Screen Recording) are deferred with `RunLoop.main.perform`, never
+  started inside a main-queue block (that would hold back every main-queue block until the menu closes).
 - Settings: an `NSWindow` with `NSHostingView`, created on open, `isReleasedWhenClosed = false` and our
   reference nilled in `windowWillClose`. Tabs: modules on/off, per-module options, shortcuts,
   permissions, diag log. Shortcut recorder: sets `TapState.recording = true`; the tap delivers the next
   keyDown (so ⌘Tab/⌘⇧1 can be recorded), Esc cancels; Kit validates conflicts before saving.
-- Permissions: `AXIsProcessTrusted()`, `CGPreflightScreenCaptureAccess()`, re-checked on popover open
+- Permissions: `AXIsProcessTrusted()`, `CGPreflightScreenCaptureAccess()`, re-checked on menu open
   and `NSApplication.didBecomeActiveNotification` (no polling). Deep links:
   `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility` and
   `…?Privacy_ScreenCapture`. After a new Screen Recording grant macOS may need a relaunch: offer
@@ -516,8 +523,8 @@ All latency events are logged with `CLOCK_UPTIME_RAW` ms and the triggering `CGE
 
 | Budget | How it is met | How it is measured |
 |---|---|---|
-| Idle CPU 0.0 %, energy 0 | Event-driven only: taps, NSWorkspace notifications, signal source, XPC. Timers exist only during an action (settle checks, slide, Finder wait, toast) or while a timed assertion runs (one wake at expiry). No countdown UI. | `top -l 2 -s 60 -pid $PID -stats pid,cpu,idlew,power` (2nd sample: cpu 0.0, idlew 0) after 2 min idle, popover closed, all modules on, lid-closed off |
-| RSS < 40 MB idle, 5 modules | No SwiftUI until popover; hosting controllers/windows released on close; screenshot image/annotations released on close; only cache: ≤ 30 AltTab thumbnails (~50 KB each); AltTab HUD panel kept empty | `ps -o rss= -p $PID` after 60 s idle at: fresh launch; after popover open/close; after a Retina screenshot; after an AltTab session with thumbnails. Cross-check `footprint $PID` |
+| Idle CPU 0.0 %, energy 0 | Event-driven only: taps, NSWorkspace notifications, signal source, XPC. Timers exist only during an action (settle checks, slide, Finder wait, toast) or while a timed assertion runs (one wake at expiry). No countdown UI. | `top -l 2 -s 60 -pid $PID -stats pid,cpu,idlew,power` (2nd sample: cpu 0.0, idlew 0) after 2 min idle, menu closed, all modules on, lid-closed off |
+| RSS < 40 MB idle, 5 modules | No SwiftUI until Settings opens; the menu and its views released on close; screenshot image/annotations released on close; only cache: ≤ 30 AltTab thumbnails (~50 KB each); AltTab HUD panel kept empty | `ps -o rss= -p $PID` after 60 s idle at: fresh launch; after menu open/close; after a Retina screenshot; after an AltTab session with thumbnails. Cross-check `footprint $PID` |
 | Launch → hotkeys ready < 200 ms | §11: only observers + tap at launch, everything else lazy | `ready launch_ms=` log line (process start time from `sysctl kern.proc.pid`), median of 10 cold launches |
 | Snap < 16 ms / window | Cached frontmost pid, 1 AX read + 3 AX writes, no window enumeration, no animation, `AX.queue` never blocked by UI | Log `snap dur=` from event timestamp to `setFrame` return; Finder, Safari, Chrome, Electron, Terminal |
 | ⌘Tab → HUD frame < 50 ms | First frame from CGWindowList + icons + CG titles only; panel reused; AX + SCK strictly after | Log `hud.firstFrame` in the `CATransaction` completion after `orderFront`, minus event timestamp, with 20+ windows |
@@ -542,7 +549,8 @@ All latency events are logged with `CLOCK_UPTIME_RAW` ms and the triggering `CGE
 7. **Gesture events in a listen-only tap**: delivered at all? need Input Monitoring
    (`CGPreflightListenEventAccess`)? Fallback: `.defaultTap` that returns events unchanged (AX
    permission only). `NSEvent(cgEvent:)` on the tap thread.
-8. **SwiftUI residual RSS** after popover close; if > budget, rebuild popover in AppKit.
+8. **SwiftUI residual RSS** after popover close; if > budget, rebuild popover in AppKit. → Done differently:
+   the popover became a native `NSMenu` with AppKit rows (2026-11-26), +10 MB first open instead of +16.
 9. **Retina PNG encode** 5120×2880 may exceed 150 ms; try `kCGImagePropertyPNGCompressionFilter =
    IMAGEIO_PNG_FILTER_NONE`; report 1x and Retina separately.
 10. **Other-Space windows**: CGWindowList heuristics (layer/alpha/size/title) for windows AX won't

@@ -347,7 +347,7 @@ private final class RowBody: NSView {
         let on = row.isOn == true
         (on ? NSColor.controlAccentColor : NSColor.labelColor.withAlphaComponent(0.1)).setFill()
         NSBezierPath(ovalIn: circle).fill()
-        let glyph: NSColor = on ? .white : row.warning ? .systemOrange : .labelColor
+        let glyph: NSColor = on ? .white : highlighted ? .selectedMenuItemTextColor : row.warning ? .systemOrange : .labelColor
         if let img = NSImage(systemSymbolName: row.symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: 12, weight: .medium).applying(.init(paletteColors: [glyph]))) {
             img.draw(in: NSRect(x: circle.midX - img.size.width / 2, y: circle.midY - img.size.height / 2, width: img.size.width, height: img.size.height))

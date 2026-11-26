@@ -179,6 +179,9 @@ the top of Chung, key `general.launchAtLogin`.
 
 - Section `win.moveMode.title`: radio `Picker` — `win.moveMode.keep` (default) / `win.moveMode.scale`.
   Footer `.secondary`: `win.moveMode.note`.
+- Section with two compact rows (cascade cluster, SPEC 4.2): `win.cascadeMinWidth` (400–2000 pt, step 50,
+  default 800) and `win.cascadePeek` (24–200 pt, step 8, default 64); each = label, value `"%d pt"` (monospaced
+  digits), small `Stepper`. Read on every cascade.
 - Footer line `win.reduceMotion.note` (slide is skipped when Reduce Motion is on), then `win.column.note`
   (how to re-split the portrait column, SPEC 4.5).
 - Row button `settings.editShortcuts` → switches to Phím tắt tab.
@@ -458,6 +461,8 @@ Contrast / Reduce Transparency automatically by using system materials and colou
 | win.moveMode.keep | Giữ nguyên kích thước | Keep size |
 | win.moveMode.scale | Co giãn theo tỉ lệ màn đích | Scale to the target display |
 | win.moveMode.note | Cửa sổ đang chia nửa, góc hoặc phóng to vẫn giữ bố cục đó. | Halves, corners and maximized windows keep their layout. |
+| win.cascadeMinWidth | Rộng tối thiểu | Minimum width |
+| win.cascadePeek | Dải lộ ra | Peek strip |
 | win.reduceMotion.note | Hiệu ứng trượt tự tắt khi bật Giảm chuyển động. | The slide effect is off when Reduce Motion is on. |
 | win.column.note | Sau khi xếp chồng, kéo mép cột cửa sổ dọc (hoặc phím tắt Cột dọc rộng/hẹp hơn) để chia lại chỗ; tỉ lệ được nhớ cho lần sau. | After cascading, drag the edge of the portrait column (or the Column wider/narrower shortcuts) to re-split; the ratio is remembered. |
 | act.leftHalf / rightHalf | Nửa trái / Nửa phải | Left Half / Right Half |

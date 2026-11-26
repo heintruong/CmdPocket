@@ -121,6 +121,7 @@ Settings (UserDefaults, `register(defaults:)` at launch; nothing else persisted)
 | `hotkeys` | [String: String] action → `"keyCode:mods"`, `""` = unbound; overrides only | absent |
 | `windows.displayMove` | `"keepSize"` / `"scale"` | `keepSize` |
 | `windows.cascadeRatio` | Double, portrait column / visible width (SPEC 4.5) | absent = natural size |
+| `windows.cascadeMinWidth` / `windows.cascadePeek` | Double pt, cascade cluster (SPEC 4.2), clamped 400–2000 / 24–200 | 800 / 64 |
 | `altTab.replaceCmdTab` | Bool | true |
 | `altTab.swipe` | Bool | false |
 | `screenshot.retina` | Bool (false = 1x) | false |
@@ -256,9 +257,12 @@ clears RestoreStore.
   front-to-back order (layer 0, not ours) → screen = the one holding the frontmost window → per pid,
   `AX.windows(pid)` mapped by `windowID`, keep standard + not minimized + centre on that screen →
   `Geometry.cascade(frames, visible, reverse:)`: portrait (`h > w·1.15`) keep size, right-aligned, top,
-  right-to-left; landscape get 0.9·vw × 0.9·vh, step = 0.1·v / (n−1) (n = 1 → full visible), forward =
-  frontmost top-left, backward = frontmost bottom-right, cascading in the area left of the portrait
-  strip; all portrait → treat all as landscape. Record originals, then slide.
+  right-to-left; landscape (the cluster) side by side at full height, `Geometry.clusterLayout`: w = W − (n−1)·peek
+  ≥ max(minWidth, 0.35·vw), step ≥ 24 pt (width yields, down to W/3), n = 1 → full area; forward = frontmost at the
+  left edge, backward = at the right edge; `minWidth`/`peek` come from `windows.cascadeMinWidth`/`cascadePeek`,
+  read per cascade. Cascading happens in the area beside the portrait strip; all portrait → treat all as landscape.
+  Every cascade remembers each window's role (`lastLaid`) so a full-height cluster window at an edge is not taken
+  for an edge column next time. Record originals, then slide.
 - **Column split** (SPEC 4.5, `Column.swift`): a cascade with both a column and a cluster becomes the one
   `live: Live` (windows, roles, visible frame, laid frames). `Geometry.cascade(…, ratio:, portrait:)` lays it out;
   roles are fixed for the layout (a 65 % column looks landscape) and remembered per window for the next cascade

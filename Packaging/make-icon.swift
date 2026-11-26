@@ -48,11 +48,11 @@ func command(center c: CGPoint, a: CGFloat, r: CGFloat) -> CGPath {
 }
 
 func draw(_ ctx: CGContext, px: Int) {
-    // Per-size artwork: at 16/32 px the key is upright, bigger and bolder, and the stitching is dropped. At 16 px the ⌘ is
-    // pixel-snapped (1 px strokes on pixel centres, 1 px loop holes) so it stays a ⌘ instead of a blot.
+    // Per-size artwork: at 16/32 px the key is upright and bolder and the stitching is dropped, but the key stays small
+    // enough that the orange body and the pocket still read as the app icon (a key filling the tile read as a bare dark ⌘
+    // in Spotlight's small rows).
     let (cap, tilt, glyphY, a, r, stroke, top): (CGRect, CGFloat, CGFloat, CGFloat, CGFloat, CGFloat, CGFloat) =
-        px <= 16 ? (CGRect(x: 176, y: 112, width: 672, height: 672), 0, 448, 96, 64, 64, 720)
-        : px <= 32 ? (CGRect(x: 242, y: 130, width: 540, height: 540), 0, 360, 56, 50, 40, 630)
+        px <= 32 ? (CGRect(x: 272, y: 168, width: 480, height: 480), 0, 372, 50, 40, 40, 590)
         : (CGRect(x: 302, y: 196, width: 420, height: 420), -0.12, 368, 40, 36, 21, 580)
     let k = CGFloat(px) / 1024
     ctx.scaleBy(x: k, y: k)

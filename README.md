@@ -1,16 +1,55 @@
+<div align="center">
+
+<img src="docs/images/icon.png" alt="" width="112" />
+
 # CmdPocket
 
-App menu bar gọn nhẹ cho macOS: 5 tiện ích hay dùng trong một icon, nghỉ là không tốn CPU (0.0 %).
+App menu bar gọn nhẹ cho macOS: 5 tiện ích hay dùng trong một icon, nghỉ là không tốn CPU.
+
+[Bản phát hành công khai](https://github.com/heintruong/CmdPocket-releases) &nbsp;·&nbsp; [Build từ mã nguồn](#build-và-test) &nbsp;·&nbsp; [Tài liệu](#tài-liệu)
+
+[![Swift 5.9](https://img.shields.io/badge/Swift-5.9-f05138?style=flat-square&logo=swift&logoColor=white)](Package.swift)
+[![macOS 14+](https://img.shields.io/badge/macOS-14%2B-1c1d21?style=flat-square&logo=apple&logoColor=white)](#yêu-cầu)
+[![Apple Silicon](https://img.shields.io/badge/Apple_Silicon-arm64-1c1d21?style=flat-square)](#yêu-cầu)
+[![SwiftPM](https://img.shields.io/badge/SwiftPM-Command_Line_Tools-1c1d21?style=flat-square)](#yêu-cầu)
+[![Idle CPU 0%](https://img.shields.io/badge/CPU_l%C3%BAc_r%E1%BA%A3nh-0.0%25-22c55e?style=flat-square)](docs/PERF.md)
+[![Private](https://img.shields.io/badge/m%C3%A3_ngu%E1%BB%93n-ri%C3%AAng_t%C6%B0-6b7280?style=flat-square)](#giấy-phép)
+
+<br />
+
+<img src="docs/images/menu.png" alt="Menu CmdPocket trên thanh menu macOS" width="320" />
+
+</div>
+
+## Tổng quan
+
 Giao diện tiếng Việt (tiếng Anh khi ngôn ngữ hệ thống không phải tiếng Việt). Mỗi module bật/tắt riêng;
 module tắt thì không tốn gì và phím tắt của nó trả lại cho hệ thống.
 
-| Module | Làm gì |
-|---|---|
-| Cửa sổ | Chia nửa, góc, phóng to, căn giữa, chuyển màn hình; xếp chồng (cascade) và đổi chỗ trong chồng. |
-| Chuyển cửa sổ | ⌘Tab theo từng **cửa sổ** (có ảnh thu nhỏ), tuỳ chọn vuốt 3 ngón trên trackpad. |
-| Finder | ⌘X cắt file, ⌘V chuyển vào thư mục đang mở. |
-| Chụp màn hình | Chọn vùng, chú thích (bút, mũi tên, khung, chữ, làm mờ), ⌘C chép PNG / ⌘S lưu. |
-| Giữ máy thức | Giữ màn hình sáng; giữ máy chạy khi gập nắp (kể cả không cắm màn ngoài; gập thì màn tắt, mở thì sáng lại). |
+| | Module | Làm gì |
+|---|---|---|
+| 🪟 | **Cửa sổ** | Chia nửa, góc, phóng to, căn giữa, chuyển màn hình; xếp chồng chéo, chia cột + xếp phần còn lại, đổi chỗ trong chồng. |
+| 🔀 | **Chuyển cửa sổ** | ⌘Tab theo từng **cửa sổ** (có ảnh thu nhỏ), tuỳ chọn vuốt 3 ngón trên trackpad. |
+| ✂️ | **Finder** | ⌘X cắt file, ⌘V chuyển vào thư mục đang mở. |
+| 📸 | **Chụp màn hình** | Chọn vùng, chú thích (bút, mũi tên, khung, chữ, làm mờ), ⌘C chép PNG / ⌘S lưu. |
+| ☕ | **Giữ máy thức** | Giữ màn hình sáng; giữ máy chạy khi gập nắp (kể cả không cắm màn ngoài; gập thì màn tắt, mở thì sáng lại). |
+
+### Cấu trúc mã nguồn
+
+```
+Sources/
+├── CmdPocket/          app: menu bar, event tap, Cài đặt và 5 module
+│   ├── Windows/        chia cửa sổ, xếp chồng, cột dọc
+│   ├── AltTab/         trình chuyển cửa sổ, vuốt 3 ngón, cache ảnh thu nhỏ
+│   ├── Finder/         ⌘X / ⌘V
+│   ├── Screenshot/     vùng chọn, chú thích, xuất PNG
+│   └── KeepAwake/      giữ màn hình sáng, gập máy vẫn chạy
+├── CmdPocketHelper/    trình trợ giúp root (SMAppService) — chỉ bật/tắt chế độ không ngủ
+└── CmdPocketKit/       logic thuần (hình học, phím tắt, cache…), được unit test
+Tests/CmdPocketKitTests Swift Testing
+scripts/                test.sh · perf.sh · setup-signing-identity.sh
+docs/                   SPEC · ARCHITECTURE · UI · PERF · TESTING
+```
 
 ### Phím tắt mặc định
 
@@ -131,4 +170,6 @@ Nghỉ: 0.0 % CPU, không timer, không polling; bộ nhớ ~15–20 MB (phys_fo
 
 ## Giấy phép
 
-Chưa chọn giấy phép.
+© 2026 Hein Truong. Mã nguồn riêng tư, mọi quyền được bảo lưu.
+Bản build phát hành công khai theo [giấy phép freeware](https://github.com/heintruong/CmdPocket-releases/blob/main/LICENSE)
+tại [CmdPocket-releases](https://github.com/heintruong/CmdPocket-releases).

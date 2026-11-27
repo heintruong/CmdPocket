@@ -33,6 +33,7 @@ module tắt thì không tốn gì và phím tắt của nó trả lại cho h�
 | ✂️ | **Finder** | ⌘X cắt file, ⌘V chuyển vào thư mục đang mở. |
 | 📸 | **Chụp màn hình** | Chọn vùng, chú thích (bút, mũi tên, khung, chữ, làm mờ), ⌘C chép PNG / ⌘S lưu. |
 | ☕ | **Giữ máy thức** | Giữ màn hình sáng; giữ máy chạy khi gập nắp (kể cả không cắm màn ngoài; gập thì màn tắt, mở thì sáng lại). |
+| 🔑 | **Mã 2FA** | Mã TOTP trên menu bar, bấm để chép; mở bằng Touch ID (khoá Secure Enclave). Nhập từ ảnh QR, camera hoặc link `otpauth://`, kể cả mã xuất từ Google Authenticator. |
 
 ### Cấu trúc mã nguồn
 

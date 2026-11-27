@@ -49,7 +49,7 @@ final class ModuleRegistry {
     static let shared = ModuleRegistry()
 
     let modules: [ModuleID: Module] = Dictionary(uniqueKeysWithValues: ([
-        WindowsModule(), AltTabModule(), FinderModule(), ScreenshotModule(), KeepAwakeModule(),
+        WindowsModule(), AltTabModule(), FinderModule(), ScreenshotModule(), KeepAwakeModule(), OTPModule(),
     ] as [Module]).map { ($0.id, $0) })
     private(set) var running: Set<ModuleID> = []
 
@@ -90,6 +90,7 @@ final class ModuleRegistry {
     }
 
     var keepAwake: KeepAwakeModule { modules[.keepAwake] as! KeepAwakeModule }
+    var otp: OTPModule { modules[.otp] as! OTPModule }
 }
 
 /// Runtime UI state (settings themselves are read via @AppStorage). Main thread only.

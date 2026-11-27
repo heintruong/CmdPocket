@@ -10,6 +10,7 @@ extension ModuleID {
         case .finder: return "Finder"
         case .screenshot: return L("Chụp màn hình", "Screenshot")
         case .keepAwake: return L("Giữ máy thức", "Stay Awake")
+        case .otp: return L("Mã 2FA", "2FA Codes")
         }
     }
 
@@ -20,6 +21,7 @@ extension ModuleID {
         case .finder: return "scissors"
         case .screenshot: return "camera.viewfinder"
         case .keepAwake: return "sun.max"
+        case .otp: return "key"
         }
     }
 
@@ -30,6 +32,7 @@ extension ModuleID {
         case .finder: return L("Cắt và dán file trong Finder bằng ⌘X, ⌘V.", "Cut and paste files in Finder with ⌘X and ⌘V.")
         case .screenshot: return L("Chụp một vùng, chú thích rồi chép hoặc lưu.", "Capture an area, annotate it, then copy or save.")
         case .keepAwake: return L("Giữ màn hình sáng và giữ máy chạy khi gập nắp.", "Keep the display on and the Mac running with the lid closed.")
+        case .otp: return L("Xem mã xác thực 2 bước trên menu bar, mở bằng Touch ID.", "Two-factor codes in the menu bar, unlocked with Touch ID.")
         }
     }
 }

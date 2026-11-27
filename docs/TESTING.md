@@ -99,3 +99,15 @@ Hành vi chuẩn nằm ở `SPEC.md`, chữ hiển thị ở `UI.md`.
       Tắt chế độ rồi gập → máy ngủ bình thường.
 - [ ] Bản build ad-hoc (chưa có identity): công tắc gập máy bị tắt, dòng "Bản build chưa ký…".
 - [ ] Mở lại app → "Gập máy vẫn chạy" luôn ở trạng thái tắt.
+
+## 6. Mã 2FA
+
+- [ ] Menu › Mã 2FA › "Thêm từ ảnh QR…" → chọn ảnh chụp màn hình "Xuất tài khoản" của Google Authenticator (chọn nhiều ảnh nếu có nhiều mã QR)
+      → toast "Đã thêm N tài khoản"; mở menu thấy từng tài khoản với mã + số giây còn lại, chạy từng giây; mã trùng với điện thoại.
+- [ ] "Quét QR bằng camera…": lần đầu hỏi quyền Camera; đưa từng mã QR xuất từ Google Authenticator → dòng trạng thái đếm số tài khoản đã thêm.
+      Quét lại cùng mã → không thêm trùng. Đóng cửa sổ → đèn camera tắt.
+- [ ] Bấm một tài khoản → chép mã (toast), dán được; 30 giây sau clipboard bị xoá.
+- [ ] Sau 90 giây, hoặc khoá màn hình / cho máy ngủ → menu chỉ còn "Hiện mã…"; bấm → hộp Touch ID; Huỷ → không báo lỗi, vẫn khoá.
+- [ ] "Xoá tài khoản…" → chọn một tài khoản, bấm Xoá → toast, menu không còn tài khoản đó; Huỷ → không đổi gì.
+      Để kho tự khoá (90 giây) trong lúc hộp thoại đang mở rồi bấm Xoá → hỏi Touch ID lại, các tài khoản khác vẫn còn.
+- [ ] Sau khi nhập xong: xoá ảnh chụp QR (cả trong "Đã xoá gần đây").

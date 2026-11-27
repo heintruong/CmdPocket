@@ -35,6 +35,8 @@
 	</array>
 	<key>CFBundleAllowMixedLocalizations</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>CmdPocket dùng camera để quét mã QR 2FA khi bạn chọn “Quét QR bằng camera”. Hình ảnh không được lưu.</string>
 	<key>NSScreenCaptureUsageDescription</key>
 	<string>CmdPocket cần quyền Ghi màn hình để chụp màn hình và hiện ảnh thu nhỏ cửa sổ.</string>
 </dict>

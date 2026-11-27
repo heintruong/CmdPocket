@@ -1,7 +1,7 @@
 import Foundation
 
 public enum ModuleID: String, CaseIterable, Sendable {
-    case windows, altTab, finder, screenshot, keepAwake
+    case windows, altTab, finder, screenshot, keepAwake, otp
 }
 
 /// Which queue an action's `handle` runs on (ARCHITECTURE §4).

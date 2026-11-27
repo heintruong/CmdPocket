@@ -12,6 +12,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
     private var refreshers: [() -> Void] = []   // per open: re-read state into the rows
     private var modelSub: AnyCancellable?
     private var pending: (() -> Void)?          // action row clicked: runs once the menu has closed
+    private var ticker: Timer?                  // 1 s refresh while 2FA codes are shown
     fileprivate var openT0: TimeInterval = 0     // click time (systemUptime) for `menu open_ms`
 
     func install() {
@@ -68,6 +69,11 @@ final class MenuBar: NSObject, NSMenuDelegate {
         menu = m
         // While tracking, the run loop is in event-tracking mode: model changes arrive through the main queue (common modes).
         modelSub = AppModel.shared.objectWillChange.sink { [weak self] in DispatchQueue.main.async { self?.refresh() } }
+        if Settings.isOn(.otp), ModuleRegistry.shared.otp.accounts?.isEmpty == false {
+            let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.refresh() }
+            RunLoop.main.add(t, forMode: .common)   // the menu tracks in event-tracking mode
+            ticker = t
+        }
         if let item, let button = item.button, let w = button.window, Self.placed(w) {
             item.menu = m
             button.performClick(nil)   // shows the menu under the item; returns when it closes
@@ -88,6 +94,8 @@ final class MenuBar: NSObject, NSMenuDelegate {
         menu = nil
         refreshers = []
         modelSub = nil
+        ticker?.invalidate()
+        ticker = nil
         AppModel.shared.welcome = false
         if let p = pending {
             pending = nil
@@ -235,6 +243,31 @@ final class MenuBar: NSObject, NSMenuDelegate {
             note(L("Tắt rồi bật lại CmdPocket ở “Cho phép chạy nền”.", "Turn CmdPocket off and on under “Allow in the Background”."), hidden: { model.lidState != .error })
             note(L("Bản build chưa ký: không dùng được.", "Unsigned build: not available."), hidden: { model.lidState != .unavailable })
         }
+        if Settings.isOn(.otp) {
+            section(.otp)
+            let otp = ModuleRegistry.shared.otp
+            if let accounts = otp.accounts {
+                for a in accounts {
+                    let r = MenuRow(title: a.label, symbol: "key")
+                    r.onActivate = { [weak self] in self?.runAfterClose { otp.copy(a) } }
+                    refreshers.append {
+                        let now = Date(), s = "\(OTPModule.format(a.code(at: now)))  \(a.secondsLeft(at: now))s"
+                        if r.shortcut != s { r.shortcut = s; r.redraw() }
+                    }
+                    add(r, hidden: { otp.accounts == nil }, tip: L("Bấm để chép mã", "Click to copy the code"))
+                }
+                if accounts.isEmpty { note(L("Chưa có tài khoản. Thêm bằng ảnh QR hoặc camera.", "No accounts yet. Add one from a QR image or the camera.")) }
+                action(L("Khoá lại", "Lock"), "lock", hidden: { otp.accounts == nil }) { otp.lock() }
+                action(L("Xoá tài khoản…", "Remove Account…"), "trash", hidden: { otp.accounts?.isEmpty != false }) { otp.chooseAndRemove() }
+            } else if otp.hasVault {
+                action(L("Hiện mã…", "Show Codes…"), "lock.open", tip: L("Cần Touch ID hoặc mật khẩu máy.", "Needs Touch ID or your login password.")) {
+                    otp.unlock { MenuBar.shared.show() }
+                }
+            }
+            action(L("Thêm từ ảnh QR…", "Add from QR Image…"), "photo") { otp.importImages() }
+            action(L("Quét QR bằng camera…", "Scan QR with Camera…"), "camera") { QRScanner.show() }
+            action(L("Dán link otpauth://", "Paste otpauth:// Link"), "doc.on.clipboard") { otp.importClipboard() }
+        }
         if !ModuleID.allCases.contains(where: Settings.isOn) {
             m.addItem(.separator())
             note(L("Chưa bật module nào.", "No modules are turned on."), x: Metrics.lead)
@@ -267,7 +300,8 @@ private enum Metrics {
 /// colour when on (like the Wi-Fi menu); action rows keep it neutral. Hover = the system selection material, inset and
 /// rounded like the standard items' highlight, under a body view that draws the content.
 private final class MenuRow: NSView {
-    let title: String, symbol: String, shortcut: String?, warning: Bool
+    let title: String, symbol: String, warning: Bool
+    var shortcut: String?
     var onActivate: (() -> Void)?
     var isOn: Bool? { didSet { if isOn != oldValue { redraw(); setAccessibilityValue(isOn) } } }
     var busy = false { didSet { if busy != oldValue { updateSpinner() } } }

@@ -47,10 +47,10 @@ else
 EOF
 fi
 
-# Hardened runtime, no entitlements, no --deep: inside-out, helper first (its identifier is what launchd and
-# the helper's own caller check rely on), then the app.
+# Hardened runtime, no --deep: inside-out, helper first (its identifier is what launchd and the helper's own caller
+# check rely on), then the app. The app's only entitlement is the camera (QR scan for 2FA); the helper has none.
 codesign -f -s "$ID" -o runtime -i com.heintruong.cmdpocket.helper "$HELPER"
-codesign -f -s "$ID" -o runtime "$APP"
+codesign -f -s "$ID" -o runtime --entitlements Packaging/CmdPocket.entitlements "$APP"
 codesign --verify --strict "$HELPER"
 codesign --verify --strict "$APP"
 [ "$ID" != - ] || echo "Lid-closed mode (privileged helper): UNAVAILABLE in this ad-hoc build — the helper refuses every caller." >&2

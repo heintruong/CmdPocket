@@ -6,7 +6,7 @@
 
 App menu bar gọn nhẹ cho macOS: 5 tiện ích hay dùng trong một icon, nghỉ là không tốn CPU.
 
-[Bản phát hành công khai](https://github.com/heintruong/CmdPocket-releases) &nbsp;·&nbsp; [Build từ mã nguồn](#build-và-test) &nbsp;·&nbsp; [Tài liệu](#tài-liệu)
+[Trang chủ](https://cmdpocket.pages.dev) &nbsp;·&nbsp; [Bản phát hành công khai](https://github.com/heintruong/CmdPocket-releases) &nbsp;·&nbsp; [Build từ mã nguồn](#build-và-test) &nbsp;·&nbsp; [Tài liệu](#tài-liệu)
 
 [![Swift 5.9](https://img.shields.io/badge/Swift-5.9-f05138?style=flat-square&logo=swift&logoColor=white)](Package.swift)
 [![macOS 14+](https://img.shields.io/badge/macOS-14%2B-1c1d21?style=flat-square&logo=apple&logoColor=white)](#yêu-cầu)

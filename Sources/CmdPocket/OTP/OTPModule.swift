@@ -1,5 +1,6 @@
 import AppKit
 import CmdPocketKit
+import Combine
 import CryptoKit
 import LocalAuthentication
 
@@ -7,12 +8,12 @@ import LocalAuthentication
 /// that requires user presence (Touch ID or the login password) for every use, so the file and the key blob are useless
 /// off this Mac or without the user. No Keychain: works with the self-signed build, no entitlements.
 /// Unlocked = decrypted accounts in memory, for `unlockedFor` seconds or until sleep / screen lock / user switch.
-final class OTPModule: Module {
+final class OTPModule: Module, ObservableObject {
     let id = ModuleID.otp
     static let unlockedFor: TimeInterval = 90
 
     /// nil = locked. Main thread.
-    private(set) var accounts: [OTPAccount]?
+    @Published private(set) var accounts: [OTPAccount]?
     private var waiters: [() -> Void]?          // non-nil while a Touch ID prompt is up
     private var lockTimer: Timer?
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
@@ -45,6 +46,7 @@ final class OTPModule: Module {
         accounts = nil
         lockTimer?.invalidate()
         lockTimer = nil
+        OTPWindow.shared.close()
     }
 
     /// Runs `then` once unlocked (immediately when already unlocked). A cancelled prompt drops it silently.
@@ -57,6 +59,11 @@ final class OTPModule: Module {
             DispatchQueue.main.async { [self] in
                 let w = waiters ?? []
                 waiters = nil
+                // The Touch ID prompt takes activation; when it closes macOS re-activates the previous app and our
+                // camera / codes window drops behind it. Bring ours back.
+                if NSApp.windows.contains(where: { $0.isVisible && $0.styleMask.contains(.titled) }) {
+                    NSApp.activate(ignoringOtherApps: true)
+                }
                 switch result {
                 case .success(let a):
                     accounts = a
@@ -92,34 +99,33 @@ final class OTPModule: Module {
         }
     }
 
-    /// Pick one account in an alert, confirm, remove. The removal re-enters `unlock` so a vault that locked while the
-    /// alert was up is reopened (and re-read) instead of being saved as empty.
-    func chooseAndRemove() {
+    /// Confirm, then remove `targets`. The removal re-enters `unlock` so a vault that locked while the alert was up is
+    /// reopened (and re-read) instead of being saved as empty.
+    func remove(_ targets: [OTPAccount]) {
+        guard !targets.isEmpty else { return }
+        let confirm = NSAlert()
+        confirm.messageText = targets.count == 1 ? L("Xoá \(targets[0].label)?", "Remove \(targets[0].label)?")
+                                                 : L("Xoá \(targets.count) tài khoản 2FA?", "Remove \(targets.count) 2FA accounts?")
+        confirm.informativeText = (targets.count > 1 ? targets.map { "• " + $0.label }.joined(separator: "\n") + "\n\n" : "")
+            + L("CmdPocket sẽ không hiện mã của các tài khoản này nữa và không hoàn tác được. Tài khoản trên điện thoại không bị ảnh hưởng.",
+                "CmdPocket will stop showing codes for these accounts. This can't be undone. Your phone is not affected.")
+        confirm.addButton(withTitle: L("Xoá", "Remove")).hasDestructiveAction = true
+        confirm.addButton(withTitle: L("Huỷ", "Cancel"))
+        NSApp.activate(ignoringOtherApps: true)
+        guard confirm.runModal() == .alertFirstButtonReturn else { return }
         unlock { [self] in
-            guard let list = accounts, !list.isEmpty else { return }
-            let pop = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 280, height: 26), pullsDown: false)
-            for a in list { pop.menu?.addItem(NSMenuItem(title: a.label, action: nil, keyEquivalent: "")) }   // keeps duplicate labels
-            let confirm = NSAlert()
-            confirm.messageText = L("Xoá tài khoản 2FA", "Remove 2FA Account")
-            confirm.informativeText = L("CmdPocket sẽ không hiện mã của tài khoản này nữa và không hoàn tác được. Tài khoản trên điện thoại không bị ảnh hưởng.",
-                                      "CmdPocket will stop showing codes for this account. This can't be undone. Your phone is not affected.")
-            confirm.accessoryView = pop
-            confirm.addButton(withTitle: L("Xoá", "Remove")).hasDestructiveAction = true
-            confirm.addButton(withTitle: L("Huỷ", "Cancel"))
-            NSApp.activate(ignoringOtherApps: true)
-            guard confirm.runModal() == .alertFirstButtonReturn else { return }
-            let target = list[pop.indexOfSelectedItem]
-            unlock { [self] in
-                guard var all = accounts, let i = all.firstIndex(of: target) else { return }
-                all.remove(at: i)
-                do {
-                    try Self.save(all)
-                    accounts = all
-                    Toast.show(symbol: "trash", L("Đã xoá \(target.label)", "Removed \(target.label)"))
-                } catch {
-                    Log.write("otp save_failed \(error)")
-                    alert(L("Không xoá được tài khoản 2FA", "Couldn't remove the 2FA account"), error.localizedDescription)
-                }
+            guard let all = accounts else { return }
+            let kept = all.filter { !targets.contains($0) }
+            guard kept.count < all.count else { return }
+            do {
+                try Self.save(kept)
+                accounts = kept
+                let n = all.count - kept.count
+                Toast.show(symbol: "trash", n == 1 ? L("Đã xoá \(targets[0].label)", "Removed \(targets[0].label)")
+                                                   : L("Đã xoá \(n) tài khoản", "Removed \(n) accounts"))
+            } catch {
+                Log.write("otp save_failed \(error)")
+                alert(L("Không xoá được tài khoản 2FA", "Couldn't remove the 2FA accounts"), error.localizedDescription)
             }
         }
     }
@@ -144,6 +150,25 @@ final class OTPModule: Module {
             if skipped > 0 { msg += L(", bỏ qua \(skipped) HOTP", ", skipped \(skipped) HOTP") }
             Toast.show(symbol: "key.fill", msg)
             done?(n)
+        }
+    }
+
+    /// One "Add Code…" menu row: pick the source here.
+    func chooseAdd() {
+        let a = NSAlert()
+        a.messageText = L("Thêm mã 2FA", "Add 2FA Code")
+        a.informativeText = L("Google Authenticator: ⋮ › Chuyển tài khoản › Xuất tài khoản để lấy mã QR.",
+                              "Google Authenticator: ⋮ › Transfer accounts › Export accounts shows the QR codes.")
+        a.addButton(withTitle: L("Từ ảnh QR…", "From QR Image…"))
+        a.addButton(withTitle: L("Quét bằng camera…", "Scan with Camera…"))
+        a.addButton(withTitle: L("Dán link otpauth://", "Paste otpauth:// Link"))
+        a.addButton(withTitle: L("Huỷ", "Cancel")).keyEquivalent = "\u{1b}"
+        NSApp.activate(ignoringOtherApps: true)
+        switch a.runModal() {
+        case .alertFirstButtonReturn: importImages()
+        case .alertSecondButtonReturn: QRScanner.show()
+        case .alertThirdButtonReturn: importClipboard()
+        default: break
         }
     }
 

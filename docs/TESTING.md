@@ -102,12 +102,14 @@ Hành vi chuẩn nằm ở `SPEC.md`, chữ hiển thị ở `UI.md`.
 
 ## 6. Mã 2FA
 
-- [ ] Menu › Mã 2FA › "Thêm từ ảnh QR…" → chọn ảnh chụp màn hình "Xuất tài khoản" của Google Authenticator (chọn nhiều ảnh nếu có nhiều mã QR)
-      → toast "Đã thêm N tài khoản"; mở menu thấy từng tài khoản với mã + số giây còn lại, chạy từng giây; mã trùng với điện thoại.
-- [ ] "Quét QR bằng camera…": lần đầu hỏi quyền Camera; đưa từng mã QR xuất từ Google Authenticator → dòng trạng thái đếm số tài khoản đã thêm.
+- [ ] Menu › Mã 2FA chỉ có "Hiện mã…" và "Thêm mã…". "Thêm mã…" → hộp chọn 3 cách (ảnh QR / camera / dán link), Huỷ hoặc Esc → không làm gì.
+- [ ] "Thêm mã…" › "Từ ảnh QR…" → chọn ảnh chụp màn hình "Xuất tài khoản" của Google Authenticator (chọn nhiều ảnh nếu có nhiều mã QR)
+      → toast "Đã thêm N tài khoản"; "Hiện mã…" → Touch ID → cửa sổ "Mã 2FA" riêng, mỗi tài khoản có mã + số giây, chạy từng giây; mã trùng với điện thoại.
+- [ ] "Thêm mã…" › "Quét bằng camera…": lần đầu hỏi quyền Camera; đưa từng mã QR xuất từ Google Authenticator → dòng trạng thái đếm số tài khoản đã thêm.
       Quét lại cùng mã → không thêm trùng. Đóng cửa sổ → đèn camera tắt.
-- [ ] Bấm một tài khoản → chép mã (toast), dán được; 30 giây sau clipboard bị xoá.
-- [ ] Sau 90 giây, hoặc khoá màn hình / cho máy ngủ → menu chỉ còn "Hiện mã…"; bấm → hộp Touch ID; Huỷ → không báo lỗi, vẫn khoá.
-- [ ] "Xoá tài khoản…" → chọn một tài khoản, bấm Xoá → toast, menu không còn tài khoản đó; Huỷ → không đổi gì.
-      Để kho tự khoá (90 giây) trong lúc hộp thoại đang mở rồi bấm Xoá → hỏi Touch ID lại, các tài khoản khác vẫn còn.
+- [ ] Nháy đúp một tài khoản trong cửa sổ (hoặc chuột phải › Chép mã) → chép mã (toast), dán được; 30 giây sau clipboard bị xoá.
+- [ ] Sau 90 giây, nút "Khoá", hoặc khoá màn hình / cho máy ngủ → cửa sổ "Mã 2FA" tự đóng; "Hiện mã…" bấm → hộp Touch ID; Huỷ → không báo lỗi, vẫn khoá.
+- [ ] Trong cửa sổ: ⌘-bấm / ⇧-bấm / ⌘A chọn nhiều → nút "Xoá (N)" (hoặc phím Delete, chuột phải › Xoá…) → hộp xác nhận liệt kê
+      các tài khoản → Xoá → toast "Đã xoá N tài khoản", danh sách cập nhật; Huỷ → không đổi gì.
+      Để kho tự khoá (90 giây) trong lúc hộp xác nhận đang mở rồi bấm Xoá → hỏi Touch ID lại, các tài khoản khác vẫn còn.
 - [ ] Sau khi nhập xong: xoá ảnh chụp QR (cả trong "Đã xoá gần đây").

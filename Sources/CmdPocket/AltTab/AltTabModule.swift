@@ -10,6 +10,7 @@ struct WindowItem {
     let app: String
     var icon: CGImage?
     let bounds: CGRect
+    var titled = true
     var minimized = false
     var ax: AXUIElement?
 }
@@ -132,6 +133,8 @@ final class AltTabModule: Module {
             it.icon = icon(it.pid)
             return it
         }
+        let keep = SwitcherPopup.keep(items.map { ($0.pid, $0.titled, $0.bounds) })
+        items = zip(items, keep).filter(\.1).map(\.0)
         // "Only windows on the current display": filter by CG bounds (no AX), HUD on that display.
         var display: (index: Int, screens: [CGRect], screen: NSScreen)?
         if Settings.d.bool(forKey: "altTab.currentDisplayOnly") {
@@ -226,7 +229,7 @@ final class AltTabModule: Module {
         else { return nil }
         let app = d[kCGWindowOwnerName as String] as? String ?? ""
         let name = d[kCGWindowName as String] as? String ?? ""   // needs Screen Recording
-        return WindowItem(id: id, pid: pid, title: name.isEmpty ? app : name, app: app, bounds: r)
+        return WindowItem(id: id, pid: pid, title: name.isEmpty ? app : name, app: app, bounds: r, titled: !name.isEmpty)
     }
 
     /// Minimised (and any other AX-visible off-screen) windows, ordered by app MRU, appended after the first frame.

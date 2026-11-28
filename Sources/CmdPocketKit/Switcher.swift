@@ -109,6 +109,17 @@ public struct StableOrder {
     }
 }
 
+/// Browsers keep toolbar flyouts / hover cards as on-screen layer-0 windows with no title, which AX doesn't list.
+/// One counts as a popup when it lies inside a titled window of the same app. Without Screen Recording every
+/// title is empty, so nothing is dropped.
+// ponytail: plain containment; a popup that pokes past its parent's edge still shows. Check AX if that turns up.
+public enum SwitcherPopup {
+    /// For each window, whether to keep it.
+    public static func keep(_ w: [(pid: Int32, titled: Bool, frame: CGRect)]) -> [Bool] {
+        w.map { c in c.titled || !w.contains { $0.titled && $0.pid == c.pid && $0.frame.contains(c.frame) } }
+    }
+}
+
 public enum SwitcherStep {
     /// Next selection: ⌘Tab wraps around (MRU quick toggle); a swipe stops at the first / last item.
     public static func next(_ sel: Int, count: Int, forward: Bool, wrap: Bool) -> Int {

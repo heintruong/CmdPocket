@@ -78,6 +78,15 @@ private let screens = [CGRect(x: 0, y: 0, width: 2320, height: 1305), CGRect(x: 
     #expect(o.order(back).map { back[$0] } == [10, 20, 30, 40])
 }
 
+@Test func switcherPopupDropsUntitledInsideTitledSameApp() {
+    let main = CGRect(x: 32, y: 62, width: 2256, height: 1211)       // Edge window
+    let flyout = CGRect(x: 1869, y: 158, width: 375, height: 171)    // its toolbar flyout (real values)
+    #expect(SwitcherPopup.keep([(1, true, main), (1, false, flyout)]) == [true, false])
+    #expect(SwitcherPopup.keep([(1, true, main), (2, false, flyout)]) == [true, true])    // other app's window
+    #expect(SwitcherPopup.keep([(1, false, main), (1, false, flyout)]) == [true, true])   // no titles (no Screen Recording)
+    #expect(SwitcherPopup.keep([(1, true, flyout), (1, false, main)]) == [true, true])    // untitled but not inside
+}
+
 @Test func switcherStepWrapsOrClamps() {
     #expect(SwitcherStep.next(2, count: 3, forward: true, wrap: true) == 0)
     #expect(SwitcherStep.next(0, count: 3, forward: false, wrap: true) == 2)

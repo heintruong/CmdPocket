@@ -85,6 +85,17 @@ scripts/test.sh              # unit test (Swift Testing)
 
 `./build.sh` thoát êm bản đang chạy (để nó dọn dẹp) trước khi cài đè.
 
+## Phát hành và tự cập nhật
+
+Menu **Kiểm tra cập nhật…** đọc bản mới nhất của [CmdPocket-releases](https://github.com/heintruong/CmdPocket-releases)
+(GitHub API `releases/latest`), so tag với phiên bản đang chạy, rồi tải `CmdPocket.zip`, giải nén và **chỉ cài khi
+bản tải về ký cùng chứng chỉ** với bản đang chạy (designated requirement). Sau đó app thay chính nó và mở lại. Không
+có kiểm tra ngầm hay timer.
+
+Mỗi bản phát hành: tăng `VERSION` trong `build.sh` → `./build.sh` (ký bằng `CmdPocket Self-Signed`) → tạo release
+tag `vX.Y.Z` ở CmdPocket-releases, đính kèm `build/CmdPocket.zip` đúng tên đó. Ký bằng identity khác hay ad-hoc thì
+bản cũ sẽ từ chối cập nhật.
+
 ## Tạo identity ký (một lần)
 
 ```sh

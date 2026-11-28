@@ -61,6 +61,7 @@ Nothing of it exists while closed. Public screenshot: `CmdPocket-releases/media/
 │      Vẫn toả nhiệt — đừng bỏ vào balo. │ only while the lid switch is on
 ├───────────────────────────────────────┤
 │ Cài đặt CmdPocket…               ⌘,   │ standard items
+│ Kiểm tra cập nhật…                    │ GitHub release → alert → download, verify, swap, relaunch
 │ Thoát                            ⌘Q   │
 └───────────────────────────────────────┘
 ```
@@ -401,6 +402,12 @@ Contrast / Reduce Transparency automatically by using system materials and colou
 | menu.welcome | Chào bạn! Cấp quyền bên dưới để bắt đầu. | Welcome! Grant the permissions below to get started. |
 | menu.noModules | Chưa bật module nào. | No modules are turned on. |
 | menu.settings | Cài đặt CmdPocket… (⌘,) | CmdPocket Settings… (⌘,) |
+| menu.update | Kiểm tra cập nhật… | Check for Updates… |
+| update.available | Đã có CmdPocket %@ / Bạn đang dùng bản %@. | CmdPocket %@ is available / You have %@. |
+| update.install | Cập nhật và mở lại · Để sau | Update and Relaunch · Later |
+| update.latest | Bạn đang dùng bản mới nhất | You're up to date |
+| update.failed | Không cập nhật được | Couldn't update |
+| update.badSig | Bản tải về không có chữ ký khớp với CmdPocket đang chạy nên đã bị huỷ. | The download isn't signed like this copy of CmdPocket, so it was discarded. |
 | menu.quit | Thoát (⌘Q) | Quit (⌘Q) |
 | menu.currentDisplay | Chỉ màn hình hiện tại | Current display only |
 | menu.retina | Giữ ảnh gốc Retina | Keep full Retina size |

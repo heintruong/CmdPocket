@@ -252,13 +252,15 @@ final class MenuBar: NSObject, NSMenuDelegate {
 
         m.addItem(.separator())
         let settings = NSMenuItem(title: L("Cài đặt CmdPocket…", "CmdPocket Settings…"), action: #selector(openSettings), keyEquivalent: ",")
+        let update = NSMenuItem(title: L("Kiểm tra cập nhật…", "Check for Updates…"), action: #selector(checkUpdates), keyEquivalent: "")
         let quit = NSMenuItem(title: L("Thoát", "Quit"), action: #selector(quit), keyEquivalent: "q")
-        for i in [settings, quit] { i.target = self; m.addItem(i) }
+        for i in [settings, update, quit] { i.target = self; m.addItem(i) }
         refresh()
         return m
     }
 
     @objc private func openSettings() { SettingsWindow.shared.show() }
+    @MainActor @objc private func checkUpdates() { Updater.check() }
     @objc private func quit() { NSApp.terminate(nil) }
 }
 

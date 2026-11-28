@@ -130,13 +130,6 @@ Thanh menu tự ẩn các icon không đủ chỗ (máy có notch, hoặc quá n
   Thanh menu** (macOS 26 trở lên; bản cũ hơn: **Trung tâm điều khiển**).
 - Giữ ⌘ và kéo icon CmdPocket tới chỗ muốn — vị trí được nhớ.
 
-## Spotlight/Finder vẫn hiện icon cũ?
-
-macOS lưu đệm icon. Không cần mật khẩu:
-`/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/CmdPocket.app`,
-rồi `rm -rf "$(getconf DARWIN_USER_CACHE_DIR)com.apple.iconservices"; killall iconservicesagent Spotlight Dock`.
-Vẫn chưa đổi: `sudo rm -rf /Library/Caches/com.apple.iconservices.store`, rồi khởi động lại máy.
-
 ## Log chẩn đoán
 
 `~/Library/Logs/CmdPocket/CmdPocket.log` (bật/tắt trong **Cài đặt › Chung › Chẩn đoán**, nút "Mở thư mục log").

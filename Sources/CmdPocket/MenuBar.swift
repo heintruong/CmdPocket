@@ -245,6 +245,13 @@ final class MenuBar: NSObject, NSMenuDelegate {
             }
             action(L("Thêm mã…", "Add Code…"), "plus") { otp.chooseAdd() }
         }
+        if Spotlight.lost {
+            m.addItem(.separator())
+            m.addItem(.sectionHeader(title: L("Công cụ", "Tools")))
+            action(L("Đưa Spotlight về màn hình", "Bring Spotlight Back"), "magnifyingglass", warning: true,
+                   tip: L("Spotlight đang mở ở vị trí của một màn hình đã rút ra nên không thấy được.",
+                          "Spotlight opens where a disconnected display used to be, so you can't see it."), Spotlight.reset)
+        }
         if !ModuleID.allCases.contains(where: Settings.isOn) {
             m.addItem(.separator())
             note(L("Chưa bật module nào.", "No modules are turned on."), x: Metrics.lead)
@@ -262,6 +269,29 @@ final class MenuBar: NSObject, NSMenuDelegate {
     @objc private func openSettings() { SettingsWindow.shared.show() }
     @MainActor @objc private func checkUpdates() { Updater.check() }
     @objc private func quit() { NSApp.terminate(nil) }
+}
+
+/// macOS 27 Spotlight (the "Siri AI" app, com.apple.campo) keeps the spot it was dragged to even after that display is
+/// gone, so it opens off-screen: typing still works, nothing shows. Forget the spot and restart it (launchd relaunches it).
+private enum Spotlight {
+    static let domain = "com.apple.campo" as CFString
+
+    /// Saved spot (Cocoa screen coordinates) on no current screen.
+    static var lost: Bool {
+        guard let s = CFPreferencesCopyAppValue("lastWindowPosition" as CFString, domain) as? String else { return false }
+        let r = NSRectFromString(s)
+        return !NSScreen.screens.contains { $0.frame.intersects(r) }
+    }
+
+    static func reset() {
+        for k in ["lastWindowPosition", "lastVisibleScreenRect", "userHasMovedWindow"] {
+            CFPreferencesSetAppValue(k as CFString, nil, domain)
+        }
+        CFPreferencesAppSynchronize(domain)
+        // Kill, not quit: a clean quit could save the off-screen spot again.
+        NSRunningApplication.runningApplications(withBundleIdentifier: domain as String).forEach { $0.forceTerminate() }
+        Log.write("spotlight.reset")
+    }
 }
 
 // MARK: row views (AppKit: no SwiftUI hosting in the menu)

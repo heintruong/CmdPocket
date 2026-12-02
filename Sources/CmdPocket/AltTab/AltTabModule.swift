@@ -126,10 +126,12 @@ final class AltTabModule: Module {
         isOpen = true
         swiping = swipe
         token &+= 1
-        let regular = Set(appMRU), me = getpid()
+        // Our own windows (Settings, 2FA) count too: we're an accessory app, so not in appMRU. The HUD, toast and
+        // capture overlay sit above layer 0 and never qualify.
+        let regular = Set(appMRU).union([getpid()])
         let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         items = info.compactMap { d in
-            guard var it = Self.item(d, regular: regular), it.pid != me else { return nil }
+            guard var it = Self.item(d, regular: regular) else { return nil }
             it.icon = icon(it.pid)
             return it
         }
@@ -191,6 +193,13 @@ final class AltTabModule: Module {
         let shown = hud?.isVisible ?? false
         end()
         guard let item else { return }
+        if item.pid == getpid() {   // our own window: AppKit directly, no AX round trip into ourselves
+            guard let w = NSApp.window(withWindowNumber: Int(item.id)) else { return }
+            if w.isMiniaturized { w.deminiaturize(nil) }
+            NSApp.activate(ignoringOtherApps: true)
+            w.makeKeyAndOrderFront(nil)
+            return
+        }
         let t0 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
         AX.queue.async {
             let w = item.ax ?? AX.windowsByID(pid: item.pid)[item.id]
@@ -238,14 +247,14 @@ final class AltTabModule: Module {
     // ponytail: windows on other Spaces show only if their app exposes them via AX; SkyLight SPI would be needed otherwise.
     /// With `display`, windows whose last known frame is on another display are dropped (minimised ones included).
     private func appendOffscreen(_ tk: Int, display: (index: Int, screens: [CGRect])?) {
-        let known = Set(items.map(\.id)), mru = appMRU
+        let known = Set(items.map(\.id)), mru = appMRU, me = getpid()
         AX.queue.async { [self] in
             let t0 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
             let info = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
             var byPid: [pid_t: [CGWindowID: AXUIElement]] = [:]
             var extra: [WindowItem] = []
             for d in info where d[kCGWindowIsOnscreen as String] as? Bool != true {
-                guard var it = Self.item(d, regular: Set(mru)), !known.contains(it.id),
+                guard var it = Self.item(d, regular: Set(mru).union([me])), !known.contains(it.id),
                       display.map({ SwitcherDisplay.isOn(it.bounds, display: $0.index, screens: $0.screens) }) ?? true else { continue }
                 if byPid[it.pid] == nil { byPid[it.pid] = AX.windowsByID(pid: it.pid) }
                 guard let w = byPid[it.pid]![it.id] else { continue }

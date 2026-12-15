@@ -169,10 +169,9 @@ the top of Chung, key `general.launchAtLogin`.
 
 ### 4.3 Chuyển cửa sổ (M2)
 
-- Radio `Picker` `alttab.trigger.title`: `alttab.trigger.cmd` (default; replaces macOS ⌘Tab) /
-  `alttab.trigger.opt` (macOS ⌘Tab untouched). One control instead of "replace system ⌘Tab" + "trigger
-  key": the two settings only make sense together.
-- Toggle `alttab.currentDisplay` (same section, under the picker; default off): the HUD lists only windows
+- Toggle `alttab.trigger.cmd` + caption `alttab.trigger.opt` (default off): ⌥Tab always opens the switcher;
+  on, ⌘Tab does too (replacing the macOS app switcher).
+- Toggle `alttab.currentDisplay` (same section, under that toggle; default off): the HUD lists only windows
   whose centre is on the current display (the display under the mouse pointer; if it can't be resolved, the frontmost window's display) and appears there.
   Minimised/off-screen windows count by their last known frame.
 - Toggle `alttab.swipe` with description `alttab.swipe.desc`.
@@ -473,9 +472,8 @@ Contrast / Reduce Transparency automatically by using system materials and colou
 | alttab.swipe.hint | macOS cũng dùng vuốt 3 ngón. Hãy đổi các cử chỉ đó sang 4 ngón trong Bàn di chuột › Cử chỉ khác. | macOS also uses 3-finger swipes. Switch those gestures to 4 fingers in Trackpad › More Gestures. |
 | alttab.openTrackpad | Mở cài đặt Bàn di chuột | Open Trackpad Settings |
 | alttab.noThumbs | Chưa có quyền Ghi màn hình: chỉ hiện icon, không có ảnh thu nhỏ. | No Screen Recording permission: icons only, no thumbnails. |
-| alttab.trigger.title | Mở trình chuyển bằng | Open the switcher with |
-| alttab.trigger.cmd | ⌘Tab (thay trình chuyển của macOS) | ⌘Tab (replaces the macOS switcher) |
-| alttab.trigger.opt | ⌥Tab (giữ nguyên ⌘Tab của macOS) | ⌥Tab (keeps macOS ⌘Tab) |
+| alttab.trigger.cmd | Dùng cho cả ⌘Tab | Use for ⌘Tab too |
+| alttab.trigger.opt | ⌥Tab luôn mở trình chuyển. Tắt: ⌘Tab là trình chuyển app gốc của macOS. | ⌥Tab always opens the switcher. Off: ⌘Tab stays the macOS app switcher. |
 | alttab.trigger.locked | Đổi ở tab Chuyển cửa sổ | Change in the Window Switcher tab |
 | alttab.currentDisplay | Chỉ cửa sổ trên màn hình hiện tại | Only windows on the current display |
 | alttab.minimized | Đã thu nhỏ | Minimized |

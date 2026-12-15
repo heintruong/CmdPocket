@@ -122,7 +122,7 @@ Settings (UserDefaults, `register(defaults:)` at launch; nothing else persisted)
 | `windows.displayMove` | `"keepSize"` / `"scale"` | `keepSize` |
 | `windows.cascadeRatio` | Double, portrait column / visible width (SPEC 4.5) | absent = natural size |
 | `windows.cascadePeek` | Double pt, cascade cluster step d (SPEC 4.2), clamped 24–200 | 64 |
-| `altTab.replaceCmdTab` | Bool | true |
+| `altTab.replaceCmdTab` | Bool | false |
 | `altTab.swipe` | Bool | false |
 | `screenshot.retina` | Bool (false = 1x) | false |
 | `diag.log` | Bool | true |

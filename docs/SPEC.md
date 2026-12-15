@@ -167,7 +167,7 @@ Sau khi xếp chồng có cột cửa sổ dọc (4.2), người dùng chỉnh �
   bỏ thu nhỏ nếu cần, kích hoạt app). **Esc** huỷ. Bấm ⌘Tab nhanh rồi thả = về cửa sổ trước đó.
 - HUD hiện ngay với icon app + tiêu đề cửa sổ; **thumbnail** chụp nền và điền vào sau, không bao giờ làm chậm lần hiện đầu.
 - Theo dõi MRU bằng thông báo kích hoạt app/focus cửa sổ (sự kiện), không polling.
-- Tuỳ chọn: thay ⌘Tab của hệ thống (mặc định bật) — khi tắt module, ⌘Tab về lại hệ thống.
+- Tuỳ chọn: dùng cả ⌘Tab thay trình chuyển của hệ thống (mặc định tắt; ⌥Tab luôn bật) — khi tắt module, ⌘Tab về lại hệ thống.
 - Tuỳ chọn: **chỉ cửa sổ trên màn hình hiện tại** (mặc định tắt) — màn hình đang có con trỏ chuột (không xác định được thì
   màn hình chứa cửa sổ trước nhất). HUD luôn hiện trên màn hình có chuột, dù bật hay tắt tuỳ chọn. Cửa sổ thu nhỏ/ngoài màn hình tính theo khung cuối cùng của nó.
 - **Vuốt 3 ngón** (tuỳ chọn, mặc định tắt): vuốt ngang 3 ngón trên trackpad mở HUD (phải = tới, trái = lùi),

@@ -202,7 +202,7 @@ private struct WindowsTab: View {
 private struct AltTabTab: View {
     @ObservedObject var model: AppModel
     @AppStorage("module.altTab") private var on = true
-    @AppStorage("altTab.replaceCmdTab") private var replaceCmdTab = true
+    @AppStorage("altTab.replaceCmdTab") private var replaceCmdTab = false
     @AppStorage("altTab.swipe") private var swipe = false
     @AppStorage("altTab.currentDisplayOnly") private var currentDisplayOnly = false
     var body: some View {
@@ -210,11 +210,11 @@ private struct AltTabTab: View {
             ModuleOnSection(.altTab)
             Group {
                 Section {
-                    Picker(selection: $replaceCmdTab) {
-                        Text(verbatim: L("⌘Tab (thay trình chuyển của macOS)", "⌘Tab (replaces the macOS switcher)")).tag(true)
-                        Text(verbatim: L("⌥Tab (giữ nguyên ⌘Tab của macOS)", "⌥Tab (keeps macOS ⌘Tab)")).tag(false)
-                    } label: { Text(verbatim: L("Mở trình chuyển bằng", "Open the switcher with")) }
-                    .pickerStyle(.radioGroup)
+                    Toggle(isOn: $replaceCmdTab) {
+                        Text(verbatim: L("Dùng cho cả ⌘Tab", "Use for ⌘Tab too"))
+                        Text(verbatim: L("⌥Tab luôn mở trình chuyển. Tắt: ⌘Tab là trình chuyển app gốc của macOS.",
+                                         "⌥Tab always opens the switcher. Off: ⌘Tab stays the macOS app switcher."))
+                    }
                     Toggle(isOn: $currentDisplayOnly) { Text(verbatim: Copy.currentDisplayOnly) }
                 }
                 Section {
@@ -304,7 +304,7 @@ private struct ShortcutsTab: View {
     @State private var error: (action: Action, text: String)?
     @State private var confirmReset = false
     @State private var mouseMonitor: Any?
-    @AppStorage("altTab.replaceCmdTab") private var replaceCmdTab = true
+    @AppStorage("altTab.replaceCmdTab") private var replaceCmdTab = false
 
     private var bindings: [Action: Hotkey] { HotkeyTable.bindings(overrides: overrides) }
 

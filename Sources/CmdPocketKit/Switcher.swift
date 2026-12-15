@@ -128,3 +128,19 @@ public enum SwitcherStep {
         return wrap ? (n + count) % count : min(max(n, 0), count - 1)
     }
 }
+
+/// ⌘Tab order (SPEC §5): most recently focused window first. Front-to-back z-order alone is wrong: activating an
+/// app raises all of its windows, so its other window lands above the window you came from. `seen[id]` = tick of
+/// when the window was last its app's front window (bigger = later). Within one app z-order already is recency
+/// order, so a window counts as at least as recent as any window of its app below it.
+public enum SwitcherMRU {
+    /// Indices into `w` (front-to-back z-order), most recent first; ties keep z-order.
+    public static func order(_ w: [(id: UInt32, pid: Int32)], seen: [UInt32: Int]) -> [Int] {
+        var eff = [Int](repeating: 0, count: w.count), below: [Int32: Int] = [:]
+        for i in w.indices.reversed() {
+            eff[i] = max(seen[w[i].id] ?? 0, below[w[i].pid] ?? 0)
+            below[w[i].pid] = eff[i]
+        }
+        return w.indices.sorted { eff[$0] != eff[$1] ? eff[$0] > eff[$1] : $0 < $1 }
+    }
+}

@@ -33,6 +33,8 @@ final class AltTabModule: Module {
     private var sel = 0
     private var swiping = false            // this session was opened by a 3-finger swipe
     private var stable = StableOrder()     // swipe order, kept for the app's life
+    private var seen: [CGWindowID: Int] = [:]   // window → tick when it was last its app's front window (SwitcherMRU)
+    private var tick = 0
 
     func start() {
         started = true
@@ -49,7 +51,7 @@ final class AltTabModule: Module {
             observers = [
                 nc.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] n in
                     guard let self, let a = app(n), a.activationPolicy == .regular else { return }
-                    if let left = appMRU.first, left != a.processIdentifier { captureFront(of: left) }
+                    if let left = appMRU.first, left != a.processIdentifier { leaving(left) }
                     appMRU.removeAll { $0 == a.processIdentifier }
                     appMRU.insert(a.processIdentifier, at: 0)
                     warmIcons([a])
@@ -137,6 +139,8 @@ final class AltTabModule: Module {
         }
         let keep = SwitcherPopup.keep(items.map { ($0.pid, $0.titled, $0.bounds) })
         items = zip(items, keep).filter(\.1).map(\.0)
+        if let f = items.first { markFront(f.id) }   // the focused window, even after a switch inside one app
+        items = SwitcherMRU.order(items.map { ($0.id, $0.pid) }, seen: seen).map { items[$0] }
         // "Only windows on the current display": filter by CG bounds (no AX), HUD on that display.
         var display: (index: Int, screens: [CGRect], screen: NSScreen)?
         if Settings.d.bool(forKey: "altTab.currentDisplayOnly") {
@@ -283,11 +287,20 @@ final class AltTabModule: Module {
         }
     }
 
-    /// The app just left: its front windows (≤ 3) as last drawn, so the next switcher opens with them current.
-    private func captureFront(of pid: pid_t) {
-        guard let thumbs else { return }
+    /// The app just left: its front window is the one the user was in (MRU), and its front windows (≤ 3) are
+    /// captured as last drawn, so the next switcher opens with them current.
+    private func leaving(_ pid: pid_t) {
         let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-        thumbs.refresh(Array(info.lazy.compactMap { Self.item($0, regular: [pid]) }.prefix(3)), urgent: false)
+        let mine = info.compactMap { Self.item($0, regular: [pid]) }
+        let keep = SwitcherPopup.keep(mine.map { ($0.pid, $0.titled, $0.bounds) })
+        if let f = zip(mine, keep).first(where: \.1)?.0 { markFront(f.id) }
+        thumbs?.refresh(Array(mine.prefix(3)), urgent: false)
+    }
+
+    // ponytail: `seen` keeps closed windows' ids for the app's life (a few bytes each); prune if that ever matters.
+    private func markFront(_ id: CGWindowID) {
+        tick += 1
+        seen[id] = tick
     }
 
     // MARK: icons

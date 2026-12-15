@@ -95,3 +95,14 @@ private let screens = [CGRect(x: 0, y: 0, width: 2320, height: 1305), CGRect(x: 
     #expect(SwitcherStep.next(1, count: 3, forward: true, wrap: false) == 2)
     #expect(SwitcherStep.next(0, count: 0, forward: true, wrap: false) == 0)
 }
+
+@Test func mruPutsPreviousAppBeforeSameAppSibling() {
+    // Edge popup (1) just focused from Claude (3); activating Edge raised its main window (2) above Claude.
+    let z: [(id: UInt32, pid: Int32)] = [(1, 10), (2, 10), (3, 20)]
+    #expect(SwitcherMRU.order(z, seen: [1: 3, 3: 2, 2: 1]) == [0, 2, 1])
+    // Never seen: plain z-order.
+    #expect(SwitcherMRU.order(z, seen: [:]) == [0, 1, 2])
+    // Within one app z-order wins over a stale tick: C (front) > B (unseen) > A (seen earlier).
+    let same: [(id: UInt32, pid: Int32)] = [(7, 10), (6, 10), (5, 10), (9, 20)]
+    #expect(SwitcherMRU.order(same, seen: [7: 9, 5: 4, 9: 3]) == [0, 1, 2, 3])
+}

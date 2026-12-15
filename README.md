@@ -66,7 +66,7 @@ docs/                   SPEC · ARCHITECTURE · UI · PERF · TESTING
 | Xếp chồng từ trên trái / từ dưới phải | ⌃⌥[ / ⌃⌥] |
 | Cột dọc rộng hơn / hẹp hơn (sau khi xếp chồng; hoặc kéo mép cột) | ⌃⌥= / ⌃⌥- |
 | Đổi chỗ với cửa sổ trên / dưới | ⌃⌥⇧↑ / ⌃⌥⇧↓ |
-| Mở trình chuyển cửa sổ | ⌘Tab (hoặc ⌥Tab, chọn trong Cài đặt) |
+| Mở trình chuyển cửa sổ | ⌥Tab (bật thêm ⌘Tab trong Cài đặt) |
 | Cắt / chuyển file trong Finder | ⌘X / ⌘V |
 | Chụp vùng màn hình | ⌘⇧1 |
 

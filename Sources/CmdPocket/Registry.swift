@@ -25,7 +25,7 @@ enum Settings {
         var defaults: [String: Any] = [
             "windows.displayMove": "keepSize",
             "windows.cascadePeek": 32.0,
-            "altTab.replaceCmdTab": true,
+            "altTab.replaceCmdTab": false,
             "altTab.swipe": false,
             "altTab.currentDisplayOnly": false,
             "screenshot.retina": false,

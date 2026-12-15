@@ -81,6 +81,6 @@ enum Copy {
     static let lidWarnShort = L("Vẫn toả nhiệt — đừng bỏ vào balo.", "Still gets warm — keep it out of a bag.")
     static let lidWarn = L("Máy vẫn toả nhiệt khi gập — đừng bỏ vào balo.", "Your Mac still gets warm when closed — don't put it in a bag.")
     static let currentDisplayOnly = L("Chỉ cửa sổ trên màn hình hiện tại", "Only windows on the current display")
-    static func switcherTrigger(_ replaceCmdTab: Bool) -> String { replaceCmdTab ? "⌘Tab" : "⌥Tab" }
+    static func switcherTrigger(_ replaceCmdTab: Bool) -> String { replaceCmdTab ? "⌥Tab · ⌘Tab" : "⌥Tab" }
 
 }

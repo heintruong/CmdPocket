@@ -13,7 +13,7 @@ App menu bar gọn nhẹ cho macOS: 5 tiện ích hay dùng trong một icon, ng
 [![Apple Silicon](https://img.shields.io/badge/Apple_Silicon-arm64-1c1d21?style=flat-square)](#yêu-cầu)
 [![SwiftPM](https://img.shields.io/badge/SwiftPM-Command_Line_Tools-1c1d21?style=flat-square)](#yêu-cầu)
 [![Idle CPU 0%](https://img.shields.io/badge/CPU_l%C3%BAc_r%E1%BA%A3nh-0.0%25-22c55e?style=flat-square)](docs/PERF.md)
-[![Private](https://img.shields.io/badge/m%C3%A3_ngu%E1%BB%93n-ri%C3%AAng_t%C6%B0-6b7280?style=flat-square)](#giấy-phép)
+[![MIT](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)](LICENSE)
 
 <br />
 
@@ -175,6 +175,4 @@ Nghỉ: 0.0 % CPU, không timer, không polling; bộ nhớ ~15–20 MB (phys_fo
 
 ## Giấy phép
 
-© 2026 Hein Truong. Mã nguồn riêng tư, mọi quyền được bảo lưu.
-Bản build phát hành công khai theo [giấy phép freeware](https://github.com/heintruong/CmdPocket-releases/blob/main/LICENSE)
-tại [CmdPocket-releases](https://github.com/heintruong/CmdPocket-releases).
+[MIT](LICENSE) © 2026 Hein Truong. Bản build đã ký nằm ở [CmdPocket-releases](https://github.com/heintruong/CmdPocket-releases).

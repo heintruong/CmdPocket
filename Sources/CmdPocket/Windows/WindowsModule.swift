@@ -156,7 +156,7 @@ final class WindowsModule: Module {
             (ratio, targets) = fitColumn(wins.map(\.w), &frames, portrait: portrait, v: v, side: side, backward: backward, ratio: r)
         } else {
             targets = Geometry.cascade(frames, in: v, backward: backward, ratio: ratio, portrait: portrait, side: side,
-                                       peek: Settings.cascadePeek)
+                                       peek: Settings.cascadePeek, peekY: Settings.cascadePeekY, maxSize: Settings.cascadeMaxSize)
         }
         for (i, x) in wins.enumerated() { slide.run(x.w, key: keys[i], pid: x.pid, from: frames[i], to: targets[i]) }
         Log.write("cascade n=\(wins.count) column=\(portrait.filter { $0 }.count) side=\(side) placed=\(placed) backward=\(backward) r=\(ratio.map { String(format: "%.2f", $0) } ?? "natural") ax_ms=\(ms(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- t0))")

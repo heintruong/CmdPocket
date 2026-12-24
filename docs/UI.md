@@ -161,8 +161,9 @@ the top of Chung, key `general.launchAtLogin`.
 
 - Section `win.moveMode.title`: radio `Picker` — `win.moveMode.keep` (default) / `win.moveMode.scale`.
   Footer `.secondary`: `win.moveMode.note`.
-- Section with one compact row (cascade cluster horizontal step d; the vertical step is a fixed 32 pt, SPEC 4.2): `win.cascadePeek` (24–200 pt, step 8,
-  default 32) = label, value `"%d pt"` (monospaced digits), small `Stepper`. Read on every cascade.
+- Section `win.cascade.title` (SPEC 4.2), four compact rows: `win.cascadeMaxW` (640–3840 pt, step 40, default 1440),
+  `win.cascadeMaxH` (400–2400, step 20, default 900), `win.cascadePeek` and `win.cascadePeekY` (24–200, step 8,
+  default 48); footer `win.cascade.note`. Each = label, value `"%d pt"` (monospaced digits), small `Stepper`. Read on every cascade.
 - Footer line `win.reduceMotion.note` (slide is skipped when Reduce Motion is on), then `win.column.note`
   (how to re-split the portrait column, SPEC 4.5).
 - Row button `settings.editShortcuts` → switches to Phím tắt tab.
@@ -451,7 +452,10 @@ Contrast / Reduce Transparency automatically by using system materials and colou
 | win.moveMode.keep | Giữ nguyên kích thước | Keep size |
 | win.moveMode.scale | Co giãn theo tỉ lệ màn đích | Scale to the target display |
 | win.moveMode.note | Cửa sổ đang chia nửa, góc hoặc phóng to vẫn giữ bố cục đó. | Halves, corners and maximized windows keep their layout. |
-| win.cascadePeek | Dải lộ ra | Peek strip |
+| win.cascade.title | Xếp chồng | Cascade |
+| win.cascadeMaxW / cascadeMaxH | Chiều rộng tối đa / Chiều cao tối đa | Maximum width / Maximum height |
+| win.cascadePeek / cascadePeekY | Mép ngang lộ ra / Mép dọc lộ ra | Horizontal peek / Vertical peek |
+| win.cascade.note | Mép lộ ra là mức tối thiểu của cửa sổ bị che; màn hình còn chỗ thì mép tự giãn rộng hơn. Áp dụng từ lần xếp chồng tiếp theo. | Peek is the minimum visible edge of covered windows; it widens when the display has room. Applies from the next cascade. |
 | win.reduceMotion.note | Hiệu ứng trượt tự tắt khi bật Giảm chuyển động. | The slide effect is off when Reduce Motion is on. |
 | win.column.note | Sau khi xếp chồng, kéo mép cột cửa sổ dọc (hoặc phím tắt Cột dọc rộng/hẹp hơn) để chia lại chỗ; tỉ lệ được nhớ cho lần sau. | After cascading, drag the edge of the portrait column (or the Column wider/narrower shortcuts) to re-split; the ratio is remembered. |
 | act.leftHalf / rightHalf | Nửa trái / Nửa phải | Left Half / Right Half |

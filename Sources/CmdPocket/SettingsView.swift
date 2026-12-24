@@ -159,7 +159,10 @@ private struct ModuleToggle: View {
 private struct WindowsTab: View {
     @AppStorage("module.windows") private var on = true
     @AppStorage("windows.displayMove") private var displayMove = "keepSize"
-    @AppStorage("windows.cascadePeek") private var cascadePeek = 32.0
+    @AppStorage("windows.cascadePeek") private var cascadePeek = 48.0
+    @AppStorage("windows.cascadePeekY") private var cascadePeekY = 48.0
+    @AppStorage("windows.cascadeMaxWidth") private var cascadeMaxWidth = Double(Geometry.clusterMaxSize.width)
+    @AppStorage("windows.cascadeMaxHeight") private var cascadeMaxHeight = Double(Geometry.clusterMaxSize.height)
     var body: some View {
         Form {
             ModuleOnSection(.windows)
@@ -174,7 +177,15 @@ private struct WindowsTab: View {
                     HintLine(text: L("Cửa sổ đang chia nửa, góc hoặc phóng to vẫn giữ bố cục đó.", "Halves, corners and maximized windows keep their layout."))
                 }
                 Section {
-                    pointsRow(L("Dải lộ ra", "Peek strip"), $cascadePeek, 24...200, step: 8)
+                    pointsRow(L("Chiều rộng tối đa", "Maximum width"), $cascadeMaxWidth, Settings.maxWidthRange, step: 40)
+                    pointsRow(L("Chiều cao tối đa", "Maximum height"), $cascadeMaxHeight, Settings.maxHeightRange, step: 20)
+                    pointsRow(L("Mép ngang lộ ra", "Horizontal peek"), $cascadePeek, Settings.peekRange, step: 8)
+                    pointsRow(L("Mép dọc lộ ra", "Vertical peek"), $cascadePeekY, Settings.peekRange, step: 8)
+                } header: {
+                    Text(verbatim: L("Xếp chồng", "Cascade"))
+                } footer: {
+                    HintLine(text: L("Mép lộ ra là mức tối thiểu của cửa sổ bị che; màn hình còn chỗ thì mép tự giãn rộng hơn. Áp dụng từ lần xếp chồng tiếp theo.",
+                                     "Peek is the minimum visible edge of covered windows; it widens when the display has room. Applies from the next cascade."))
                 }
                 Section {
                     EditShortcutsButton()

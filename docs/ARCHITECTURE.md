@@ -121,7 +121,9 @@ Settings (UserDefaults, `register(defaults:)` at launch; nothing else persisted)
 | `hotkeys` | [String: String] action → `"keyCode:mods"`, `""` = unbound; overrides only | absent |
 | `windows.displayMove` | `"keepSize"` / `"scale"` | `keepSize` |
 | `windows.cascadeRatio` | Double, portrait column / visible width (SPEC 4.5) | absent = natural size |
-| `windows.cascadePeek` | Double pt, cascade cluster step d (SPEC 4.2), clamped 24–200 | 64 |
+| `windows.cascadePeek` | Double pt, cascade cluster step d (SPEC 4.2), clamped 24–200 | 48 |
+| `windows.cascadePeekY` | Double pt, vertical step e, clamped 24–200 | 48 |
+| `windows.cascadeMaxWidth` / `.cascadeMaxHeight` | Double pt, largest cluster window (SPEC 4.2), clamped 640–3840 / 400–2400 | 1440 / 900 |
 | `altTab.replaceCmdTab` | Bool | false |
 | `altTab.swipe` | Bool | false |
 | `screenshot.retina` | Bool (false = 1x) | false |
@@ -257,9 +259,10 @@ clears RestoreStore.
   front-to-back order (layer 0, not ours) → screen = the one holding the frontmost window → per pid,
   `AX.windows(pid)` mapped by `windowID`, keep standard + not minimized + centre on that screen →
   `Geometry.cascade(frames, visible, reverse:)`: portrait (`h > w·1.15`) keep size, right-aligned, top,
-  right-to-left; landscape (the cluster) diagonal, `Geometry.clusterLayout`: same size (W − (n−1)·d) × (H − (n−1)·32),
-  steps d (x) and a fixed 32 pt (y), d = `windows.cascadePeek` read per cascade (a step shrinks if its side would drop below
-  240 pt), n = 1 → full area; forward = frontmost top-left, backward = bottom-right; each window keeps a d × 32
+  right-to-left; landscape (the cluster) diagonal, `Geometry.clusterLayout`: same size (W − (n−1)·d) × (H − (n−1)·e)
+  capped at `windows.cascadeMaxWidth` × `windows.cascadeMaxHeight` (then the steps widen so the cluster still spans the area corner to corner),
+  steps d (x) and e (y) = `windows.cascadePeek` / `windows.cascadePeekY`, all read per cascade (a step shrinks if its side would drop below
+  240 pt), n = 1 → full area; forward = frontmost top-left, backward = bottom-right; each window keeps a d × e
   patch uncovered in any z-order. Cascading happens in the area beside the portrait strip; all portrait → treat all as landscape. Every
   cascade remembers each window's role (`lastLaid`) for the next one. Record originals, then slide.
 - **Column split** (SPEC 4.5, `Column.swift`): a cascade with both a column and a cluster becomes the one

@@ -93,10 +93,12 @@ public enum Geometry {
     /// keep their size (top-aligned, packed inwards); with a `ratio` (SPEC 4.5) the column is `ratio` × visible width
     /// (clamped) split equally, full height each. `portrait` overrides the per-window aspect test.
     /// The others form the cluster in the rest (the area): same size, each one `peek` further down-right — see
-    /// `clusterLayout`. Forward: frontmost top-left; backward: mirrored (frontmost bottom-right, stepping up-left).
+    /// `clusterLayout`, always spanning the area corner to corner.
+    /// Forward: frontmost top-left; backward: mirrored (frontmost bottom-right, stepping up-left).
     public static func cascade(_ frames: [CGRect], in v: CGRect, backward: Bool = false,
                                ratio: Double? = nil, portrait: [Bool]? = nil, side: ColumnSide = .right,
-                               peek: CGFloat = 32) -> [CGRect] {
+                               peek: CGFloat = 48, peekY: CGFloat = 48,
+                               maxSize: CGSize = clusterMaxSize) -> [CGRect] {
         let portrait = portrait ?? frames.map(isPortrait)
         let allPortrait = !portrait.contains(false)
         var out = frames
@@ -122,32 +124,35 @@ public enum Geometry {
             if let i = cascading.first { out[i] = area }
             return out
         }
-        let (size, dx, dy) = clusterLayout(n: n, area: area.size, peek: peek)
+        let (size, dx, dy) = clusterLayout(n: n, area: area.size, peek: peek, peekY: peekY, maxSize: maxSize)
         for (k, i) in cascading.enumerated() {
-            let ox = CGFloat(k) * dx, oy = CGFloat(k) * dy
-            let p = backward ? CGPoint(x: area.maxX - size.width - ox, y: area.maxY - size.height - oy)
-                             : CGPoint(x: area.minX + ox, y: area.minY + oy)
-            out[i] = CGRect(origin: p, size: size)
+            let step = CGFloat(backward ? n - 1 - k : k)
+            out[i] = CGRect(origin: CGPoint(x: area.minX + step * dx, y: area.minY + step * dy), size: size)
         }
         return out
     }
 
-    /// Vertical cascade step, independent of the peek setting (SPEC 4.2).
-    public static let clusterStepY: CGFloat = 32
+    /// Default for the largest cluster window (a setting): laptops still fill the screen, large displays don't get
+    /// screen-sized windows with only thin strips to click (SPEC 4.2).
+    public static let clusterMaxSize = CGSize(width: 1440, height: 900)
 
     /// Below this a cluster window is too small to use (SPEC 4.2).
     public static let clusterMinSide: CGFloat = 240
 
-    /// Size and steps of `n` ≥ 2 cluster windows in an area W × H (SPEC 4.2): horizontal step dx = d (the peek setting),
-    /// vertical step dy = a fixed 32 pt (taller windows): w = W − (n−1)·dx, h = H − (n−1)·dy. Each window j keeps a dx × dy patch no
-    /// other window covers in any z-order: x ∈ [(j−1)dx + w, j·dx + w] is right of every window in front of it,
+    /// Size and steps of `n` ≥ 2 cluster windows in an area W × H (SPEC 4.2): steps dx = `peek`, dy = `peekY`
+    /// (settings): w = W − (n−1)·dx, h = H − (n−1)·dy, each capped at `maxSize`;
+    /// a capped side widens its step to (W − w)/(n−1), so the cluster always runs from corner to corner of the area.
+    /// Each window j keeps a dx × dy patch no other window covers in any z-order: x ∈ [(j−1)dx + w, j·dx + w] is right of every window in front of it,
     /// y ∈ [j·dy, (j+1)·dy) above every window behind it. Degenerate guard: if w or h would drop below 240 pt, that step
     /// shrinks (to 0 at worst) so every window keeps ≥ 240 pt (or the whole area) and stays inside.
-    public static func clusterLayout(n: Int, area: CGSize, peek: CGFloat) -> (size: CGSize, dx: CGFloat, dy: CGFloat) {
+    public static func clusterLayout(n: Int, area: CGSize, peek: CGFloat, peekY: CGFloat = 48,
+                                     maxSize: CGSize = clusterMaxSize) -> (size: CGSize, dx: CGFloat, dy: CGFloat) {
         let gaps = CGFloat(n - 1)
         let dx = max(0, min(peek, (area.width - clusterMinSide) / gaps))
-        let dy = max(0, min(clusterStepY, (area.height - clusterMinSide) / gaps))
-        return (CGSize(width: area.width - gaps * dx, height: area.height - gaps * dy), dx, dy)
+        let dy = max(0, min(peekY, (area.height - clusterMinSide) / gaps))
+        let size = CGSize(width: min(area.width - gaps * dx, maxSize.width),
+                          height: min(area.height - gaps * dy, maxSize.height))
+        return (size, (area.width - size.width) / gaps, (area.height - size.height) / gaps)
     }
 
     // MARK: Portrait column (SPEC 4.5)

@@ -95,11 +95,13 @@ Nguyên tắc:
   ⌃⌥] : ngược lại (trước nhất ở góc dưới phải, các cửa sổ sau lệch dần lên trên trái). Có 2 hàng tương ứng trong menu.
 - Áp dụng cho mọi cửa sổ chuẩn, đang hiện, không thu nhỏ, trên **màn hình chứa cửa sổ trước nhất**,
   theo thứ tự trước → sau.
-- **Cửa sổ ngang** (phần chồng, lệch chéo): mỗi cửa sổ to nhất có thể nhưng không bao giờ bị che kín, để luôn bấm được
+- **Cửa sổ ngang** (phần chồng, lệch chéo): mỗi cửa sổ to nhất có thể (không quá **kích thước tối đa** Mw × Mh, cài đặt, mặc định 1440 × 900 pt) nhưng không bao giờ bị che kín, để luôn bấm được
   vào bất kỳ cửa sổ nào. Vùng chồng = phần còn lại bên cạnh cột (hoặc cả vùng hiển thị), rộng W, cao H; n cửa sổ;
-  d = **dải lộ ra** (cài đặt, mặc định 32 pt). 1 cửa sổ = chiếm trọn vùng chồng. n ≥ 2: mọi cửa sổ cùng kích thước
-  bước ngang d, bước dọc cố định 32 pt, không theo d (cửa sổ cao hơn): w = W − (n−1)·d, h = H − (n−1)·32; cửa sổ thứ i (trước nhất i = 0)
-  ở (x + i·d, y + i·32) với ⌃⌥[, đối xứng với ⌃⌥]. Nhờ vậy mỗi cửa sổ luôn còn một ô d × 32 pt (mặc định 32 × 32)
+  d, e = **mép ngang / dọc lộ ra** (cài đặt, mặc định 48 pt). 1 cửa sổ = chiếm trọn vùng chồng. n ≥ 2: mọi cửa sổ cùng kích thước
+  bước ngang d, bước dọc e: w = min(W − (n−1)·d, Mw), h = min(H − (n−1)·e, Mh); cửa sổ thứ i (trước nhất i = 0)
+  ở (x + i·d, y + i·e) với ⌃⌥[, đối xứng với ⌃⌥]. Màn lớn, chạm mức tối đa → bước giãn ra
+  ((W − w)/(n−1), (H − h)/(n−1)) để chồng luôn trải đều từ góc này tới góc đối diện của vùng chồng.
+  Nhờ vậy mỗi cửa sổ luôn còn một ô d × e pt (mặc định 48 × 48)
   không cửa sổ nào khác che, **dù thứ tự trước/sau thế nào** (bấm vào cửa sổ nào cũng không làm cửa sổ khác bị che
   kín). Chặn suy biến: nếu w hoặc h xuống dưới 240 pt thì bước theo chiều đó co lại (tới 0) để mọi cửa sổ vẫn
   ≥ 240 pt (hoặc bằng cả vùng chồng) và nằm trọn trong vùng chồng.

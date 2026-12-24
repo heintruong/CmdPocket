@@ -24,7 +24,10 @@ enum Settings {
     static func register() {
         var defaults: [String: Any] = [
             "windows.displayMove": "keepSize",
-            "windows.cascadePeek": 32.0,
+            "windows.cascadePeek": 48.0,
+            "windows.cascadePeekY": 48.0,
+            "windows.cascadeMaxWidth": Double(Geometry.clusterMaxSize.width),
+            "windows.cascadeMaxHeight": Double(Geometry.clusterMaxSize.height),
             "altTab.replaceCmdTab": false,
             "altTab.swipe": false,
             "altTab.currentDisplayOnly": false,
@@ -40,7 +43,15 @@ enum Settings {
     static func isOn(_ m: ModuleID) -> Bool { d.bool(forKey: m.settingsKey) }
 
     /// Cascade cluster (SPEC 4.2), clamped to the Settings bounds; read on every cascade/reflow.
-    static var cascadePeek: CGFloat { CGFloat(min(max(d.double(forKey: "windows.cascadePeek"), 24), 200)) }
+    static var cascadePeek: CGFloat { clamped("windows.cascadePeek", peekRange) }
+    static var cascadePeekY: CGFloat { clamped("windows.cascadePeekY", peekRange) }
+    static var cascadeMaxSize: CGSize {
+        CGSize(width: clamped("windows.cascadeMaxWidth", maxWidthRange), height: clamped("windows.cascadeMaxHeight", maxHeightRange))
+    }
+    static let peekRange = 24.0...200, maxWidthRange = 640.0...3840, maxHeightRange = 400.0...2400
+    private static func clamped(_ key: String, _ r: ClosedRange<Double>) -> CGFloat {
+        CGFloat(min(max(d.double(forKey: key), r.lowerBound), r.upperBound))
+    }
 }
 
 /// Owns the module instances; on launch and every settings change it starts/stops modules and

@@ -47,6 +47,8 @@ Hành vi chuẩn nằm ở `SPEC.md`, chữ hiển thị ở `UI.md`.
 - [ ] ⌃⌥[ / ⌃⌥] với 3–6 cửa sổ của nhiều app (Finder, Safari, Chrome, Electron, Terminal): cascade đúng thứ tự,
       cửa sổ sau lộ một dải; có cửa sổ dọc (vd. trình giả lập điện thoại) → dồn sát phải; hàng trong menu chạy
       với app đang đứng trước khi mở menu (menu đóng trước rồi mới xếp).
+- [ ] Màn lớn (rộng hơn 1440 pt): ⌃⌥[ / ⌃⌥] → cửa sổ không quá kích thước tối đa, chồng trải từ góc này tới góc đối diện.
+      Cài đặt › Cửa sổ › Xếp chồng: đổi chiều rộng/cao tối đa và mép ngang/dọc → lần xếp kế tiếp theo giá trị mới.
 - [ ] Cột dọc (SPEC 4.5): sau ⌃⌥[ có trình giả lập điện thoại → ⌃⌥= / ⌃⌥- đổi bề rộng cột, phần chồng trượt theo;
       kéo mép trái cột → thả chuột mới xếp lại; dời một cửa sổ chồng rồi kéo cột → không xếp lại.
 - [ ] ⌃⌥⇧↑ / ⌃⌥⇧↓ trong chồng: đổi chỗ đúng hàng xóm theo vị trí, cửa sổ đang focus giữ focus; không có hàng xóm → không làm gì.

@@ -145,7 +145,8 @@ extension WindowsModule {
     func fitColumn(_ ws: [AXUIElement], _ frames: inout [CGRect], portrait: [Bool], v: CGRect, side: ColumnSide,
                    backward: Bool, ratio asked: Double) -> (ratio: Double, targets: [CGRect]) {
         func lay(_ r: Double) -> [CGRect] {
-            Geometry.cascade(frames, in: v, backward: backward, ratio: r, portrait: portrait, side: side, peek: Settings.cascadePeek)
+            Geometry.cascade(frames, in: v, backward: backward, ratio: r, portrait: portrait, side: side,
+                             peek: Settings.cascadePeek, peekY: Settings.cascadePeekY, maxSize: Settings.cascadeMaxSize)
         }
         var t = lay(asked)
         let shrinking = frames.indices.filter { portrait[$0] && t[$0].width < frames[$0].width - 1 }

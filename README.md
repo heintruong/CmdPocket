@@ -28,7 +28,7 @@ module tắt thì không tốn gì và phím tắt của nó trả lại cho h�
 
 | | Module | Làm gì |
 |---|---|---|
-| 🪟 | **Cửa sổ** | Chia nửa, góc, phóng to, căn giữa, chuyển màn hình; xếp chồng chéo, chia cột + xếp phần còn lại, đổi chỗ trong chồng. |
+| 🪟 | **Cửa sổ** | Chia nửa, góc, phóng to, căn giữa, chuyển màn hình; xếp chồng chéo (chỉnh được kích thước tối đa và mép lộ ra), chia cột + xếp phần còn lại, đổi chỗ trong chồng. |
 | 🔀 | **Chuyển cửa sổ** | ⌘Tab theo từng **cửa sổ** (có ảnh thu nhỏ), tuỳ chọn vuốt 3 ngón trên trackpad. |
 | ✂️ | **Finder** | ⌘X cắt file, ⌘V chuyển vào thư mục đang mở. |
 | 📸 | **Chụp màn hình** | Chọn vùng, chú thích (bút, mũi tên, khung, chữ, làm mờ), ⌘C chép PNG / ⌘S lưu. |
